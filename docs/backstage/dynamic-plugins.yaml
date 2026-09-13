@@ -1,0 +1,86 @@
+plugins:
+  - package: ./dynamic-plugins/dist/backstage-plugin-scaffolder-backend-module-github-dynamic
+    disabled: false
+  - package: ./dynamic-plugins/dist/red-hat-developer-hub-backstage-plugin-dynamic-home-page
+    disabled: false
+    pluginConfig:
+      dynamicPlugins:
+        frontend:
+          red-hat-developer-hub.backstage-plugin-dynamic-home-page:
+            dynamicRoutes:
+              - path: /
+                importName: DynamicHomePage
+                config:
+                  props:
+                    title: XFlow Developer Portal
+                    subtitle: Services, APIs et documentation de la plateforme
+            mountPoints:
+              - mountPoint: home.page/cards
+                importName: SearchBar
+                config:
+                  layouts:
+                    xl: { w: 12, h: 1 }
+                    lg: { w: 12, h: 1 }
+                    md: { w: 12, h: 1 }
+                    sm: { w: 12, h: 1 }
+                    xs: { w: 12, h: 1 }
+                    xxs: { w: 12, h: 1 }
+                  props:
+                    path: /search
+                    queryParam: query
+              - mountPoint: home.page/cards
+                importName: MarkdownCard
+                config:
+                  layouts:
+                    xl: { w: 5, h: 5 }
+                    lg: { w: 5, h: 5 }
+                    md: { w: 5, h: 5 }
+                    sm: { w: 12, h: 5 }
+                    xs: { w: 12, h: 5 }
+                    xxs: { w: 12, h: 5 }
+                  props:
+                    title: Bienvenue sur XFlow
+                    content: |
+                      Retrouvez les ressources essentielles de la plateforme :
+
+                      - [Explorer les services](/catalog)
+                      - [Consulter les API](/api-docs)
+                      - [Documentation API Gateway](/catalog/default/component/xflow-api-gateway/docs)
+                      - [Documentation Auth Service](/catalog/default/component/xflow-auth-service/docs)
+                      - [Documentation Map Service](/catalog/default/component/xflow-map-service/docs)
+              - mountPoint: home.page/cards
+                importName: EntitySection
+                config:
+                  layouts:
+                    xl: { w: 7, h: 5, x: 5 }
+                    lg: { w: 7, h: 5, x: 5 }
+                    md: { w: 7, h: 5, x: 5 }
+                    sm: { w: 12, h: 7 }
+                    xs: { w: 12, h: 9 }
+                    xxs: { w: 12, h: 14 }
+  - package: ./dynamic-plugins/dist/backstage-plugin-techdocs
+    disabled: false
+    pluginConfig:
+      dynamicPlugins:
+        frontend:
+          backstage.plugin-techdocs:
+            dynamicRoutes:
+              - path: /docs/:namespace/:kind/:name/*
+                importName: TechDocsReaderPage
+            entityTabs:
+              - path: /docs
+                title: Docs
+                mountPoint: entity.page.docs
+            mountPoints:
+              - mountPoint: entity.page.docs/cards
+                importName: EntityTechdocsContent
+                config:
+                  layout:
+                    gridColumn: 1 / -1
+                  if:
+                    allOf:
+                      - isTechDocsAvailable
+  - package: ./dynamic-plugins/dist/backstage-plugin-techdocs-backend-dynamic
+    disabled: false
+  - package: ./dynamic-plugins/dist/backstage-plugin-techdocs-module-addons-contrib
+    disabled: false

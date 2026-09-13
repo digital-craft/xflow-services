@@ -7,6 +7,17 @@ spec:
   owner: platform-team
 ---
 apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: platform-team
+  description: Team responsible for the XFlow platform
+spec:
+  type: team
+  profile:
+    displayName: XFlow Platform Team
+  children: []
+---
+apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: xflow-services

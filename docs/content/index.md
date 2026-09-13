@@ -1,6 +1,6 @@
-# XFlow Platform
+# Plateforme XFlow
 
-Welcome to the XFlow Platform developer documentation.
+Bienvenue dans la documentation destinée aux développeurs de la plateforme XFlow.
 
 ## Services
 
@@ -8,8 +8,14 @@ Welcome to the XFlow Platform developer documentation.
 - **Map Service** (`xflow-map-service`)
 - **API Gateway** (`xflow-api-gateway`)
 
-> Each service has its own TechDocs site in the Backstage portal, generated from its `README.md`.
+> Chaque service possède sa propre documentation TechDocs dans le portail Backstage, générée depuis son répertoire `docs/` et son fichier `mkdocs.yml`.
 
 ## Infrastructure
 
-The infrastructure is managed via Docker Compose and located in the `infra/` directory.
+L'infrastructure est gérée avec Docker Compose et se trouve dans le répertoire `infra/`.
+
+## Portail développeur
+
+Le portail Backstage centralise le catalogue des composants, les contrats d'API, les TechDocs, les parcours XFlow et Self-service.
+
+Consultez le [guide complet du portail développeur](backstage/guide-portail-developpeur.md) pour comprendre son architecture, sa configuration et la procédure de documentation d'un nouveau service.

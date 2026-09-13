@@ -1,4 +1,29 @@
 services:
+  backstage:
+    # Production runs as a separate portal; this profile keeps its configuration
+    # testable from this repository without starting it with the XFlow services.
+    profiles: [developer-portal]
+    command:
+      - --config
+      - /opt/app-root/src/config/app-config.xflow.yaml
+      - --config
+      - /opt/app-root/src/dynamic-plugins-root/app-config.dynamic-plugins.yaml
+      - --config
+      - /opt/app-root/src/config/app-config.xflow.production.yaml
+    environment:
+      - BACKSTAGE_BASE_URL=${BACKSTAGE_BASE_URL}
+      - GITHUB_TOKEN=${GITHUB_TOKEN}
+      - TECHDOCS_S3_BUCKET=${TECHDOCS_S3_BUCKET}
+      - AWS_REGION=${AWS_REGION}
+      - AUTH_GITHUB_CLIENT_ID=${AUTH_GITHUB_CLIENT_ID}
+      - AUTH_GITHUB_CLIENT_SECRET=${AUTH_GITHUB_CLIENT_SECRET}
+      - OTEL_SDK_DISABLED=${OTEL_SDK_DISABLED:-false}
+    volumes:
+      - ./docs/backstage/app-config.production.yaml:/opt/app-root/src/config/app-config.xflow.production.yaml:ro
+
+  backstage-plugins:
+    profiles: [developer-portal]
+
   docs:
     container_name: docs-dev
     command: build

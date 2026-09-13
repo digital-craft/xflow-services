@@ -52,6 +52,51 @@ services:
     networks:
       - xflow-network
 
+  backstage:
+    image: quay.io/rhdh-community/rhdh:1.10.3@sha256:11314ff15e5efbdc7259427a1e1d5a9416830bcc13d78abd2c1468ab7349d281
+    container_name: backstage
+    user: "1001"
+    command:
+      - --config
+      - /opt/app-root/src/config/app-config.xflow.yaml
+      - --config
+      - /opt/app-root/src/dynamic-plugins-root/app-config.dynamic-plugins.yaml
+    ports:
+      - ${BACKSTAGE_PORT:-7007}:7007
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-xflow}
+      POSTGRES_USER: ${POSTGRES_USER:-xflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-xflow}
+      BACKSTAGE_BASE_URL: ${BACKSTAGE_BASE_URL:-http://localhost:7007}
+      OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
+    volumes:
+      - .:/catalog:ro
+      - ./docs/backstage/app-config.yaml:/opt/app-root/src/config/app-config.xflow.yaml:ro
+      - backstage-dynamic-plugins:/opt/app-root/src/dynamic-plugins-root
+    depends_on:
+      backstage-plugins:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - xflow-network
+
+  backstage-plugins:
+    image: quay.io/rhdh-community/rhdh:1.10.3@sha256:11314ff15e5efbdc7259427a1e1d5a9416830bcc13d78abd2c1468ab7349d281
+    user: "root"
+    entrypoint:
+      - ./install-dynamic-plugins.sh
+      - /dynamic-plugins-root
+    volumes:
+      - ./docs/backstage/dynamic-plugins.yaml:/opt/app-root/src/dynamic-plugins.yaml:ro
+      - backstage-dynamic-plugins:/dynamic-plugins-root
+    restart: "no"
+    networks:
+      - xflow-network
+
   martin:
     image: ghcr.io/maplibre/martin:main
     environment:
@@ -69,26 +114,6 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
-    networks:
-      - xflow-network
-
-  backstage:
-    build:
-      context: ./docs/backstage
-    container_name: backstage
-    command: ["node", "packages/backend", "--config", "app-config.yaml"]
-    ports:
-      - ${BACKSTAGE_PORT:-7007}:7007
-    environment:
-      - POSTGRES_HOST=postgres
-      - POSTGRES_PORT=5432
-      - POSTGRES_USER=${POSTGRES_USER:-xflow}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-xflow}
-      - GITHUB_TOKEN=${GITHUB_TOKEN}
-    volumes:
-      - .:/catalog:ro
-    depends_on:
-      - postgres
     networks:
       - xflow-network
 
@@ -139,7 +164,6 @@ services:
       retries: 3
       start_period: 40s
     depends_on:
-      - mailpit
       - postgres
       - redis
     networks:
@@ -152,16 +176,12 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - ~/.m2:/root/.m2
     ports:
-      - ${MAP_SERVICE_PORT:-8082}:8080
+      - ${MAP_SERVICE_PORT:-8082}:8082
     environment:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-xflow}
       - SPRING_DATASOURCE_USERNAME=map_${COMPOSE_PROJECT_NAME:-xflow}
       - SPRING_DATASOURCE_PASSWORD=map_${POSTGRES_PASSWORD:-xflow}
       - SPRING_DATASOURCE_DRIVER-CLASS-NAME=org.postgresql.Driver
-      - STORAGE_TYPE=${STORAGE_TYPE:-local}
-      - LOCAL_STORAGE_PATH=${LOCAL_STORAGE_PATH:-./uploads/}
-      - AWS_S3_BUCKET_NAME=${AWS_S3_BUCKET_NAME:-}
-      - AWS_REGION=${AWS_REGION:-eu-west-3}
     command: ["./mvnw", "spring-boot:run"]
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
@@ -170,14 +190,13 @@ services:
       retries: 3
       start_period: 40s
     depends_on:
-      - mailpit
       - postgres
       - redis
     networks:
       - xflow-network
 volumes:
-  docs_node_modules:
   pgdata:
+  backstage-dynamic-plugins:
 
 networks:
   xflow-network:

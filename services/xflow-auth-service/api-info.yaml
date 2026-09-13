@@ -1,0 +1,88 @@
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: xflow-auth-api
+  description: Authentication, operator management and audit API
+  tags: [authentication, security]
+spec:
+  type: openapi
+  lifecycle: experimental
+  owner: platform-team
+  system: xflow-services
+  definition: |
+    openapi: 3.0.3
+    info:
+      title: XFlow Auth Service API
+      version: 0.1.0
+    servers:
+      - url: http://localhost:8081
+        description: Local development
+    paths:
+      /login:
+        post:
+          summary: Authenticate a user
+          responses: { '200': { description: Authentication succeeded }, '401': { description: Invalid credentials } }
+      /login/operator:
+        post:
+          summary: Authenticate an operator
+          responses: { '200': { description: Authentication succeeded } }
+      /login/anonymous:
+        post:
+          summary: Create an anonymous session
+          responses: { '200': { description: Session created } }
+      /refresh:
+        post:
+          summary: Refresh an access token
+          responses: { '200': { description: Token refreshed } }
+      /logout:
+        post:
+          summary: End the current session
+          responses: { '204': { description: Session ended } }
+      /me:
+        get:
+          summary: Get the authenticated user profile
+          security: [ { bearerAuth: [] } ]
+          responses: { '200': { description: Current user profile } }
+      /me/password:
+        put:
+          summary: Change the authenticated user password
+          security: [ { bearerAuth: [] } ]
+          responses: { '204': { description: Password changed } }
+      /me/pin:
+        put:
+          summary: Change the authenticated user PIN
+          security: [ { bearerAuth: [] } ]
+          responses: { '204': { description: PIN changed } }
+      /operators:
+        get:
+          summary: List operators
+          security: [ { bearerAuth: [] } ]
+          responses: { '200': { description: Operator list } }
+        post:
+          summary: Create an operator
+          security: [ { bearerAuth: [] } ]
+          responses: { '201': { description: Operator created } }
+      /operator/{id}/toggle-active-status:
+        put:
+          summary: Toggle operator active status
+          security: [ { bearerAuth: [] } ]
+          parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+          responses: { '200': { description: Operator updated } }
+      /operator/{id}/regenerate-credentials:
+        put:
+          summary: Regenerate operator credentials
+          security: [ { bearerAuth: [] } ]
+          parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+          responses: { '200': { description: Credentials regenerated } }
+      /audit-logs:
+        get:
+          summary: Search audit logs
+          security: [ { bearerAuth: [] } ]
+          responses: { '200': { description: Audit log entries } }
+        post:
+          summary: Create an audit log entry
+          security: [ { bearerAuth: [] } ]
+          responses: { '201': { description: Audit log created } }
+    components:
+      securitySchemes:
+        bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }

@@ -1,11 +1,13 @@
-site_name: XFlow Platform Documentation
+site_name: Documentation de la plateforme XFlow
 site_url: https://docs.xflow.app/    #nom de domaine suggéré en production pour la doc:   https://docs.xflow.io/
 docs_dir: content
 theme:
   name: 'material'
 
 nav:
-  - Home: index.md
+  - Accueil: index.md
+  - Portail développeur:
+      - Guide complet: backstage/guide-portail-developpeur.md
 
 plugins:
   - techdocs-core

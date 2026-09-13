@@ -1,0 +1,11 @@
+site_name: Parcours d'apprentissage XFlow
+site_description: Parcours guidés pour découvrir et maîtriser la plateforme XFlow
+nav:
+  - Commencer ici: index.md
+  - Architecture: architecture.md
+  - Authentification et sécurité: authentication.md
+  - Cartographie et PostGIS: maps.md
+  - Documenter un nouveau service: documentation.md
+  - Exécuter et exploiter XFlow: operations.md
+plugins:
+  - techdocs-core

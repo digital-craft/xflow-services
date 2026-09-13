@@ -7,6 +7,7 @@
 #   POSTGRES_HOST/PORT/USER/PASSWORD   (already read from app-config.yaml)
 #   GITHUB_TOKEN
 #   AUTH_GITHUB_CLIENT_ID / AUTH_GITHUB_CLIENT_SECRET   (GitHub OAuth app)
+#   TECHDOCS_S3_BUCKET / AWS_REGION                     (TechDocs artifacts)
 #
 # The guest provider and file-based catalog locations are dev-only
 # (app-config.dev.yaml) and never apply here.
@@ -38,9 +39,37 @@ auth:
         # Uncomment and adjust if you have User entities in the catalog.
         # Replace this provider with OIDC/Okta if the team already uses an IdP.
 
+techdocs:
+  # Documentation is generated and published by CI in production. The portal
+  # only reads immutable artifacts from object storage.
+  builder: external
+  publisher:
+    type: awsS3
+    awsS3:
+      bucketName: ${TECHDOCS_S3_BUCKET}
+      region: ${AWS_REGION}
+
 catalog:
   locations:
     - type: url
       target: https://github.com/digital-craft/xflow-services/blob/main/catalog-info.yaml
-    # Alternatively enable GitHub org discovery under integrations.github
-    # (apps + org: true) so every repo with a catalog-info.yaml is ingested.
+    - type: url
+      target: https://github.com/digital-craft/xflow-services/blob/main/services/xflow-api-gateway/catalog-info.yaml
+    - type: url
+      target: https://github.com/digital-craft/xflow-services/blob/main/services/xflow-api-gateway/api-info.yaml
+    - type: url
+      target: https://github.com/digital-craft/xflow-services/blob/main/services/xflow-auth-service/catalog-info.yaml
+    - type: url
+      target: https://github.com/digital-craft/xflow-services/blob/main/services/xflow-auth-service/api-info.yaml
+    - type: url
+      target: https://github.com/digital-craft/xflow-services/blob/main/services/xflow-map-service/catalog-info.yaml
+    - type: url
+      target: https://github.com/digital-craft/xflow-services/blob/main/services/xflow-map-service/api-info.yaml
+    - type: url
+      target: https://github.com/digital-craft/xflow-services/blob/main/infra/catalog-info.yaml
+    - type: url
+      target: https://github.com/digital-craft/xflow-services/blob/main/docs/backstage/catalog-info.yaml
+    - type: url
+      target: https://github.com/digital-craft/xflow-services/blob/main/docs/learning-paths/catalog-info.yaml
+    - type: url
+      target: https://github.com/digital-craft/xflow-services/blob/main/docs/backstage/templates/xflow-service-template.yaml

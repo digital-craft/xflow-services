@@ -10,6 +10,11 @@ auth:
     guest:
       dangerouslyAllowOutsideDevelopment: true
 
+integrations:
+  github:
+    - host: github.com
+      token: ${GITHUB_TOKEN:-}
+
 catalog:
   locations:
     - type: file
@@ -19,8 +24,18 @@ catalog:
     - type: file
       target: /catalog/services/xflow-api-gateway/catalog-info.yaml
     - type: file
+      target: /catalog/services/xflow-api-gateway/api-info.yaml
+    - type: file
       target: /catalog/services/xflow-map-service/catalog-info.yaml
+    - type: file
+      target: /catalog/services/xflow-auth-service/api-info.yaml
+    - type: file
+      target: /catalog/services/xflow-map-service/api-info.yaml
     - type: file
       target: /catalog/infra/catalog-info.yaml
     - type: file
       target: /catalog/docs/backstage/catalog-info.yaml
+    - type: file
+      target: /catalog/docs/learning-paths/catalog-info.yaml
+    - type: file
+      target: /catalog/docs/backstage/templates/xflow-service-template.yaml

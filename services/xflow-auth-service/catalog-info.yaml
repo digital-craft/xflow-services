@@ -10,3 +10,5 @@ spec:
   lifecycle: experimental
   owner: platform-team
   system: xflow-services
+  providesApis:
+    - xflow-auth-api

@@ -1,0 +1,18 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: xflow-learning-paths
+  title: Parcours d'apprentissage XFlow
+  description: Parcours guidés pour développer et exploiter la plateforme XFlow
+  annotations:
+    backstage.io/techdocs-ref: dir:.
+  tags: [learning, onboarding, documentation]
+spec:
+  type: documentation
+  lifecycle: experimental
+  owner: platform-team
+  system: xflow-services
+  dependsOn:
+    - component:default/xflow-api-gateway
+    - component:default/xflow-auth-service
+    - component:default/xflow-map-service

@@ -376,14 +376,14 @@ XFlow utilise **Spotify Backstage** comme portail développeur et **MkDocs** (vi
 >
 > **L'idée** : vous écrivez la doc en **Markdown** dans le repo ; **Backstage** (un site web dans un conteneur Docker) la lit et l'affiche dans un portail.
 >
-> **Le mécanisme** : vous écrivez dans le `README.md` du service → Backstage lit le repo (monté en **lecture seule**, `:ro`) → l'onglet **Docs** du service affiche votre README. **Pas de déploiement** : vous commitez, et le portail lit la dernière version au clic.
+> **Le mécanisme** : vous écrivez dans `services/<svc>/docs/` → Backstage lit le repo (monté en **lecture seule**, `:ro`) → l'onglet **Docs** du service génère et affiche le site MkDocs. **Pas de déploiement local** : vous commitez, et le portail régénère la documentation au clic.
 >
 > **Pour un nouveau service — 3 étapes** :
-> 1. Créez 3 fichiers dans `services/<svc>/` : `catalog-info.yaml` (carte d'identité), `README.md` (la doc), `mkdocs.yml` (le rendu).
+> 1. Créez `catalog-info.yaml`, `mkdocs.yml` et `docs/index.md` dans `services/<svc>/`.
 > 2. Ajoutez 2 lignes dans `docs/backstage/app-config.dev.yaml` (`catalog.locations`) pour dire « lis aussi cette carte d'identité ».
 > 3. Redémarrez Backstage.
 >
-> **Les 2 pièges** : sans `mkdocs.yml`, TechDocs tente d'écrire `docs/index.md` dans le repo → interdit en lecture seule → doc non générée. Sans la ligne dans `app-config.dev.yaml`, le service n'apparaît jamais dans le portail.
+> **Les 2 pièges** : `docs_dir` doit cibler un sous-dossier (`docs`) et non `.` ; sans la ligne dans `app-config.dev.yaml`, le service n'apparaît jamais dans le portail.
 
 ### Documenter un nouveau Service
 
@@ -407,20 +407,20 @@ spec:
   system: xflow-services
 ```
 
-#### 2. Rédiger la documentation technique (`README.md`)
-Créez un fichier `README.md` dans le dossier de votre service. Ce fichier sera rendu dans Backstage via TechDocs. Il doit contenir :
+#### 2. Rédiger la documentation technique (`docs/index.md`)
+Créez `docs/index.md` dans le dossier du service. Ce fichier sera rendu dans Backstage via TechDocs. Il doit contenir :
 - La description des fonctionnalités.
 - Les instructions de configuration.
 - Les détails de l'API (ou lien vers Swagger).
 
 #### 3. Créer la config MkDocs du service (`mkdocs.yml`)
-Créez un fichier `mkdocs.yml` dans le dossier de votre service pour que TechDocs puisse générer son site. `site_name` doit être **aligné sur le nom du service** (`XFlow <Service Name>`) et `docs_dir: .` est obligatoire pour que le `README.md` racine soit rendu en lecture seule :
+Créez un fichier `mkdocs.yml` dans le dossier de votre service pour que TechDocs puisse générer son site. `site_name` doit être **aligné sur le nom du service** (`XFlow <Service Name>`) et `docs_dir` doit désigner le sous-dossier documentaire :
 
 ```yaml
 site_name: XFlow New Service
-docs_dir: .
+docs_dir: docs
 nav:
-  - Home: README.md
+  - Home: index.md
 plugins:
   - techdocs-core
 ```
@@ -438,19 +438,29 @@ catalog:
 
 > **En prod** : pas de montage `/catalog` local. Les locations viennent de l'overlay `app-config.production.yaml` (`type: url` sur le repo GitHub ou GitHub org discovery) — on n'ajoute donc rien côté dev pour la prod.
 
-### Configuration Backstage (dev / prod)
+### Configuration Backstage / RHDH (dev / prod)
 
-L'image Backstage (`docs/backstage/Dockerfile`) est **neutre** : aucune config n'y est embarquée. Tout est fourni au runtime par couches de config :
+Le portail local repose sur une image Red Hat Developer Hub précompilée et
+verrouillée par digest. Les plugins TechDocs sont installés au démarrage dans un
+volume Docker partagé à partir de `docs/backstage/dynamic-plugins.yaml`. Aucun
+frontend JavaScript ou TypeScript Backstage n'est versionné dans XFlow.
+
+La configuration est fournie au runtime par couches :
 
 | Fichier | Rôle | Chargé par |
 |---|---|---|
-| `docs/backstage/app-config.yaml` | Base, pilotée par variables d'env (`BACKSTAGE_BASE_URL`, `POSTGRES_*`, `GITHUB_TOKEN`) | dev + prod |
+| `docs/backstage/app-config.yaml` | Base XFlow et PostgreSQL | dev + prod |
 | `docs/backstage/app-config.dev.yaml` | Overlay dev : auth `guest`, CSP permissif, catalogue local (`/catalog`) | `docker-compose.dev.yml` |
-| `docs/backstage/app-config.production.yaml` | Overlay prod : URL publique, OAuth GitHub, locations GitHub | votre déploiement |
+| `docs/backstage/app-config.production.yaml` | Overlay prod : URL publique, OAuth GitHub, catalogue GitHub et TechDocs S3 | portail indépendant |
+| `docs/backstage/dynamic-plugins.yaml` | TechDocs frontend, backend et addons | dev + prod |
 
 **Règles** :
 - Un nouveau service s'ajoute **uniquement** dans `app-config.dev.yaml` (`catalog.locations`, `type: file`).
-- La config dev ne doit **jamais** être embarquée ni déployée en prod : l'image reste neutre, la prod fournit son propre overlay + ses variables d'env (`--config app-config.yaml --config app-config.production.yaml`).
+- La config dev ne doit **jamais** être chargée en production.
+- Le portail de production est déployé indépendamment du monorepo. Dans
+  `docker-compose.prod.yml`, il reste optionnel via le profil `developer-portal`.
+- En production, TechDocs utilise `builder: external` : la CI génère les sites et
+  les publie dans le bucket indiqué par `TECHDOCS_S3_BUCKET`.
 - Ne committez jamais de secret dans ces fichiers : tout passe par `${VARIABLE}`.
 
 ### Visualiser la documentation localement

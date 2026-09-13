@@ -7,10 +7,18 @@ services:
 
   backstage:
     container_name: backstage-dev
-    command: ["node", "packages/backend", "--config", "app-config.yaml", "--config", "app-config.dev.yaml"]
+    environment:
+      BACKSTAGE_BASE_URL: http://localhost:${BACKSTAGE_PORT}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    command:
+      - --config
+      - /opt/app-root/src/config/app-config.xflow.yaml
+      - --config
+      - /opt/app-root/src/dynamic-plugins-root/app-config.dynamic-plugins.yaml
+      - --config
+      - /opt/app-root/src/config/app-config.xflow.dev.yaml
     volumes:
-      - ./docs/backstage/app-config.yaml:/app/app-config.yaml:ro
-      - ./docs/backstage/app-config.dev.yaml:/app/app-config.dev.yaml:ro
+      - ./docs/backstage/app-config.dev.yaml:/opt/app-root/src/config/app-config.xflow.dev.yaml:ro
 
   docs:
     container_name: docs-dev
@@ -40,7 +48,6 @@ services:
     environment:
       - SPRING_PROFILES_ACTIVE=${ENV:-dev}
       - SPRING_DEVTOOLS_RESTART_ENABLED=true
-    restart: unless-stopped
     volumes:
       - ./pom.xml:/xflow/pom.xml
       - ./services/xflow-api-gateway:/xflow/gateway/app
@@ -55,11 +62,14 @@ services:
       - SPRING_PROFILES_ACTIVE=${ENV:-dev}
       - SPRING_DEVTOOLS_RESTART_ENABLED=true
       - MAILPIT_SMTP_PORT=${MAILPIT_SMTP_PORT:-1025}
-    restart: unless-stopped
     volumes:
       - ./pom.xml:/xflow/pom.xml
       - ./services/xflow-auth-service:/xflow/auth/app
       - ~/.m2:/root/.m2
+    depends_on:
+      - mailpit
+      - postgres
+      - redis
 
   xflow-map-service:
     build:
@@ -69,14 +79,14 @@ services:
       - REDIS_HOST=redis-dev
       - SPRING_PROFILES_ACTIVE=${ENV:-dev}
       - MAILPIT_SMTP_PORT=${MAILPIT_SMTP_PORT:-1025}
-      - SPRING_DEVTOOLS_RESTART_ENABLED=true
-      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
-      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
-    restart: unless-stopped
     volumes:
       - ./pom.xml:/xflow/pom.xml
       - ./services/xflow-map-service:/xflow/map/app
       - ~/.m2:/root/.m2
+    depends_on:
+      - mailpit
+      - postgres
+      - redis
 
 volumes:
   pgdata:

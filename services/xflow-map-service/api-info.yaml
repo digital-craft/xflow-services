@@ -1,0 +1,56 @@
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: xflow-map-api
+  description: Plan import, opacity and calibration API
+  tags: [map, geospatial]
+spec:
+  type: openapi
+  lifecycle: experimental
+  owner: platform-team
+  system: xflow-services
+  definition: |
+    openapi: 3.0.3
+    info:
+      title: XFlow Map Service API
+      version: 0.1.0
+    servers:
+      - url: http://localhost:8082
+        description: Local development
+    paths:
+      /plans:
+        post:
+          summary: Import a plan
+          parameters: [ { $ref: '#/components/parameters/TenantId' } ]
+          requestBody:
+            required: true
+            content:
+              multipart/form-data:
+                schema:
+                  type: object
+                  required: [file]
+                  properties:
+                    file: { type: string, format: binary }
+          responses: { '201': { description: Plan imported } }
+      /plans/{id}/opacity:
+        patch:
+          summary: Change plan opacity
+          parameters:
+            - { $ref: '#/components/parameters/TenantId' }
+            - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+            - { name: opacity, in: query, required: true, schema: { type: number, format: double, minimum: 0, maximum: 1 } }
+          responses: { '200': { description: Plan opacity updated } }
+      /plans/{id}/calibrate:
+        post:
+          summary: Calibrate a plan
+          parameters:
+            - { $ref: '#/components/parameters/TenantId' }
+            - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+          responses: { '200': { description: Plan calibrated } }
+    components:
+      parameters:
+        TenantId:
+          name: X-Tenant-ID
+          in: header
+          required: true
+          schema: { type: string, format: uuid }

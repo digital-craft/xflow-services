@@ -1,0 +1,61 @@
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: xflow-api-gateway-api
+  description: Public HTTP entry point and routing contract for the XFlow platform
+  tags: [gateway, http]
+spec:
+  type: openapi
+  lifecycle: experimental
+  owner: platform-team
+  system: xflow-services
+  definition: |
+    openapi: 3.0.3
+    info:
+      title: XFlow API Gateway
+      version: 0.1.0
+      description: Public façade routing requests to XFlow domain services.
+    servers:
+      - url: http://localhost:8080
+        description: Local development
+    paths:
+      /api/auth/{path}:
+        parameters:
+          - $ref: '#/components/parameters/RemainingPath'
+        x-xflow-route-pattern: /api/auth/**
+        get:
+          summary: Route authentication requests
+          responses:
+            '200': { description: Response from the authentication service }
+        post:
+          summary: Route authentication commands
+          responses:
+            '200': { description: Response from the authentication service }
+      /api/users/{path}:
+        parameters:
+          - $ref: '#/components/parameters/RemainingPath'
+        x-xflow-route-pattern: /api/users/**
+        get:
+          summary: Route user requests
+          responses:
+            '200': { description: Response from the authentication service }
+      /api/map/{path}:
+        parameters:
+          - $ref: '#/components/parameters/RemainingPath'
+        x-xflow-route-pattern: /api/map/**
+        get:
+          summary: Route map requests
+          responses:
+            '200': { description: Response from the map service }
+        post:
+          summary: Route map commands
+          responses:
+            '200': { description: Response from the map service }
+    components:
+      parameters:
+        RemainingPath:
+          name: path
+          in: path
+          required: true
+          description: Remaining path forwarded to the target service
+          schema: { type: string }
