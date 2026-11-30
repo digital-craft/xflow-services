@@ -14,9 +14,13 @@ import map.service.xflow_map_service.dao.MapVersionDAO.PublishMapVersionRequest;
 import map.service.xflow_map_service.dao.MapVersionDAO.UpdateMapVersionRequest;
 import map.service.xflow_map_service.dto.MapVersionResponse;
 import map.service.xflow_map_service.models.MapVersion;
+import map.service.xflow_map_service.models.Plan;
 import map.service.xflow_map_service.models.enums.MapVersionStatus;
 import map.service.xflow_map_service.models.enums.MapVersionUrgency;
 import map.service.xflow_map_service.repositories.MapVersionRepository;
+import map.service.xflow_map_service.repositories.PlanRepository;
+import map.service.xflow_map_service.utils.exceptions.MapConflictException;
+import map.service.xflow_map_service.utils.exceptions.ResourceNotFoundException;
 import map.service.xflow_map_service.utils.mappers.MapVersionMapper;
 
 @Service
@@ -24,15 +28,23 @@ import map.service.xflow_map_service.utils.mappers.MapVersionMapper;
 public class MapVersionService {
 
     private final MapVersionRepository mapVersionRepository;
+    private final PlanRepository planRepository;
     private final MapVersionMapper mapVersionMapper;
 
     @Transactional
-    public MapVersionResponse create(CreateMapVersionRequest request) {
-        MapVersion mapVersion = mapVersionMapper.toEntity(request);
-        
-        Integer lastSequence = mapVersionRepository.findMaxSequenceNumberByTenantId(UUID.fromString("00000000-0000-0000-0000-000000000000"));
-        mapVersion.setSequenceNumber(lastSequence + 1);
+    public MapVersionResponse createDraft(UUID planId, UUID tenantId, CreateMapVersionRequest request) {
+        Plan plan = planRepository.findByIdAndTenantIdForUpdate(planId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("plan-not-found: " + planId));
 
+        if (mapVersionRepository.existsByPlan_IdAndStatus(planId, MapVersionStatus.DRAFT)) {
+            throw new MapConflictException("a-draft-map-version-already-exists-for-plan: " + planId);
+        }
+
+        MapVersion mapVersion = mapVersionMapper.toEntity(request);
+        Integer lastSequence = mapVersionRepository.findMaxSequenceNumberByTenantId(plan.getTenantId());
+        mapVersion.setSequenceNumber(lastSequence + 1);
+        mapVersion.setTenantId(plan.getTenantId());
+        mapVersion.setPlan(plan);
         mapVersion.setStatus(MapVersionStatus.DRAFT);
         if (mapVersion.getUrgency() == null) {
             mapVersion.setUrgency(MapVersionUrgency.NORMAL);
@@ -57,12 +69,12 @@ public class MapVersionService {
     }
 
     @Transactional
-    public MapVersionResponse update(UUID id, UpdateMapVersionRequest request) {
-        MapVersion mapVersion = mapVersionRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("map-version-not-found: " + id));
+    public MapVersionResponse update(UUID id, UUID tenantId, UpdateMapVersionRequest request) {
+        MapVersion mapVersion = mapVersionRepository.findByIdAndTenantId(id, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("map-version-not-found: " + id));
 
         if (!MapVersionStatus.DRAFT.equals(mapVersion.getStatus())) {
-            throw new IllegalStateException("only-draft-versions-can-be-updated");
+            throw new MapConflictException("only-draft-map-versions-can-be-updated: " + id);
         }
 
         mapVersionMapper.updateEntityFromDto(request, mapVersion);
@@ -71,30 +83,45 @@ public class MapVersionService {
     }
 
     @Transactional
-    public MapVersionResponse publish(UUID id, PublishMapVersionRequest request) {
-        MapVersion mapVersion = mapVersionRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("map-version-not-found: " + id));
+    public MapVersionResponse publish(UUID id, UUID tenantId, PublishMapVersionRequest request) {
+        MapVersion mapVersion = mapVersionRepository.findByIdAndTenantId(id, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("map-version-not-found: " + id));
 
         if (!MapVersionStatus.DRAFT.equals(mapVersion.getStatus())) {
-            throw new IllegalStateException("only-draft-versions-can-be-published");
+            throw new MapConflictException("only-draft-map-versions-can-be-published: " + id);
+        }
+
+        Plan plan = mapVersion.getPlan();
+        if (plan != null) {
+            planRepository.findByIdAndTenantIdForUpdate(plan.getId(), tenantId)
+                    .orElseThrow(() -> new ResourceNotFoundException("plan-not-found: " + plan.getId()));
+            markCurrentPublishedUnused(plan.getId(), id);
         }
 
         mapVersion.setStatus(MapVersionStatus.PUBLISHED);
         mapVersion.setPublishedAt(OffsetDateTime.now());
         mapVersion.setPublishedBy(UUID.fromString("00000000-0000-0000-0000-000000000000"));
-        mapVersion.setCoexistenceUntil(request.coexistenceUntil());
+        mapVersion.setCoexistenceUntil(request == null ? null : request.coexistenceUntil());
 
         MapVersion published = mapVersionRepository.save(mapVersion);
         return mapVersionMapper.toResponse(published);
     }
 
     @Transactional
-    public void delete(UUID id) {
-        MapVersion mapVersion = mapVersionRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("map-version-not-found: " + id));
+    public void markCurrentPublishedUnused(UUID planId, UUID exceptMapVersionId) {
+        var currentVersions = mapVersionRepository.findByPlan_IdAndStatusAndIdNot(
+                planId, MapVersionStatus.PUBLISHED, exceptMapVersionId);
+        currentVersions.forEach(version -> version.setStatus(MapVersionStatus.UNUSED));
+        mapVersionRepository.saveAll(currentVersions);
+    }
+
+    @Transactional
+    public void delete(UUID id, UUID tenantId) {
+        MapVersion mapVersion = mapVersionRepository.findByIdAndTenantId(id, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("map-version-not-found: " + id));
 
         if (MapVersionStatus.PUBLISHED.equals(mapVersion.getStatus())) {
-            throw new IllegalStateException("only-draft-versions-can-be-deleted");
+            throw new MapConflictException("published-map-versions-cannot-be-deleted: " + id);
         }
         mapVersionRepository.delete(mapVersion);
     }

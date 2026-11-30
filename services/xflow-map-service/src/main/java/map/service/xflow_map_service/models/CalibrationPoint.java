@@ -24,7 +24,7 @@ public class CalibrationPoint extends DateBaseModel {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "plan_id", nullable = false)
-    private ImportedPlan planId;
+    private Plan plan;
 
     @NotNull
     @Column(name = "pixel_x", nullable = false)

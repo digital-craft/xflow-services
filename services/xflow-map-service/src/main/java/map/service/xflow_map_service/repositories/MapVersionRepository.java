@@ -7,12 +7,20 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import map.service.xflow_map_service.models.MapVersion;
+import map.service.xflow_map_service.models.enums.MapVersionStatus;
+import java.util.List;
 import java.util.Optional;
 
 import java.util.UUID;
 
 public interface MapVersionRepository extends JpaRepository<MapVersion, UUID> {
     Optional<MapVersion> findByIdAndTenantId(UUID id, UUID tenantId);
+
+    boolean existsByPlan_IdAndStatus(UUID planId, MapVersionStatus status);
+
+    boolean existsByPlan_IdAndStatusAndIdNot(UUID planId, MapVersionStatus status, UUID id);
+
+    List<MapVersion> findByPlan_IdAndStatusAndIdNot(UUID planId, MapVersionStatus status, UUID id);
 
     Page<MapVersion> findByTenantId(UUID tenantId, Pageable pageable);
 

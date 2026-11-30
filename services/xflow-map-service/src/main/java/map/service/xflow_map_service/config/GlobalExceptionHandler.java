@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.support.WebExchangeBindException;
 import map.service.xflow_map_service.utils.exceptions.GraphNotConnectedException;
+import map.service.xflow_map_service.utils.exceptions.MapConflictException;
 import map.service.xflow_map_service.utils.exceptions.MapDomainException;
 import map.service.xflow_map_service.utils.exceptions.ResourceNotFoundException;
 import map.service.xflow_map_service.dto.ErrorResponse;
@@ -69,6 +70,16 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleGraphNotConnected(GraphNotConnectedException ex) {
         ErrorResponse response = new ErrorResponse(
                 "GRAPH_NOT_CONNECTED",
+                ex.getMessage(),
+                HttpStatus.CONFLICT.value()
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
+
+    @ExceptionHandler(MapConflictException.class)
+    public ResponseEntity<ErrorResponse> handleMapConflict(MapConflictException ex) {
+        ErrorResponse response = new ErrorResponse(
+                "CONFLICT",
                 ex.getMessage(),
                 HttpStatus.CONFLICT.value()
         );

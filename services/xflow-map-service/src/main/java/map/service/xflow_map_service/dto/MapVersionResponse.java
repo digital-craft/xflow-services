@@ -20,5 +20,6 @@ public record MapVersionResponse(
     OffsetDateTime createdAt,
     OffsetDateTime updatedAt,
     UUID createdBy,
-    UUID updatedBy
+    UUID updatedBy,
+    UUID planId
 ) {}

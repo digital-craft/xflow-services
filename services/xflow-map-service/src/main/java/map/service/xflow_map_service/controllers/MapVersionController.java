@@ -1,0 +1,62 @@
+package map.service.xflow_map_service.controllers;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import map.service.xflow_map_service.dao.MapVersionDAO.CreateMapVersionRequest;
+import map.service.xflow_map_service.dao.MapVersionDAO.PublishMapVersionRequest;
+import map.service.xflow_map_service.dao.MapVersionDAO.UpdateMapVersionRequest;
+import map.service.xflow_map_service.dto.MapVersionResponse;
+import map.service.xflow_map_service.dto.XflowResponse;
+import map.service.xflow_map_service.services.MapVersionService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
+
+@RestController
+@RequiredArgsConstructor
+public class MapVersionController {
+
+    private final MapVersionService mapVersionService;
+
+    @PostMapping("/plans/{planId}/map-version")
+    public ResponseEntity<XflowResponse<MapVersionResponse>> createDraft(
+            @PathVariable UUID planId,
+            @RequestHeader("X-Tenant-ID") UUID tenantId,
+            @Valid @RequestBody CreateMapVersionRequest request) {
+        MapVersionResponse response = mapVersionService.createDraft(planId, tenantId, request);
+        return ResponseEntity.ok(new XflowResponse<>("map-version-draft-created-successfully", response));
+    }
+
+    @PutMapping("/map-version/{mapVersionId}")
+    public ResponseEntity<XflowResponse<MapVersionResponse>> update(
+            @PathVariable UUID mapVersionId,
+            @RequestHeader("X-Tenant-ID") UUID tenantId,
+            @Valid @RequestBody UpdateMapVersionRequest request) {
+        MapVersionResponse response = mapVersionService.update(mapVersionId, tenantId, request);
+        return ResponseEntity.ok(new XflowResponse<>("map-version-updated-successfully", response));
+    }
+
+    @PutMapping("/map-version/{mapVersionId}/publish")
+    public ResponseEntity<XflowResponse<MapVersionResponse>> publish(
+            @PathVariable UUID mapVersionId,
+            @RequestHeader("X-Tenant-ID") UUID tenantId,
+            @RequestBody(required = false) PublishMapVersionRequest request) {
+        MapVersionResponse response = mapVersionService.publish(mapVersionId, tenantId, request);
+        return ResponseEntity.ok(new XflowResponse<>("map-version-published-successfully", response));
+    }
+
+    @DeleteMapping("/map-version/{mapVersionId}")
+    public ResponseEntity<Void> delete(
+            @PathVariable UUID mapVersionId,
+            @RequestHeader("X-Tenant-ID") UUID tenantId) {
+        mapVersionService.delete(mapVersionId, tenantId);
+        return ResponseEntity.noContent().build();
+    }
+}

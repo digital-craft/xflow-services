@@ -45,6 +45,10 @@ public class MapVersion extends DateBaseModel{
     @Column(name = "published_by", nullable = false)
     private UUID publishedBy;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "plan_id")
+    private Plan plan;
+
     @Column(name = "change_summary")
     private String changeSummary;
 
