@@ -6,17 +6,17 @@ import org.mapstruct.MappingConstants;
 
 import map.service.xflow_map_service.dto.CalibrationPointResponse;
 import map.service.xflow_map_service.models.CalibrationPoint;
-import map.service.xflow_map_service.models.ImportedPlan;
+import map.service.xflow_map_service.models.Plan;
 
 import java.util.UUID;
 
 @Mapper(componentModel = MappingConstants.ComponentModel.SPRING) 
 public interface CalibrationPointMapper {
     
-    @Mapping(target = "planId", source = "planId")
+    @Mapping(target = "planId", source = "plan")
     CalibrationPointResponse toResponse(CalibrationPoint calibrationPoint);
 
-    default UUID map(ImportedPlan importedPlan) {
-        return importedPlan == null ? null : importedPlan.getId();
+    default UUID map(Plan plan) {
+        return plan == null ? null : plan.getId();
     }
 }

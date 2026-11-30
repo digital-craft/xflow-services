@@ -13,13 +13,15 @@ import lombok.experimental.SuperBuilder;
 import map.service.xflow_map_service.models.bases.DateBaseModel;
 import map.service.xflow_map_service.models.enums.CalibrationStatus;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
-@Table(name = "imported_plans")
+@Table(name = "plans")
 @Getter @Setter @SuperBuilder
 @NoArgsConstructor @AllArgsConstructor
-public class ImportedPlan extends DateBaseModel {
+public class Plan extends DateBaseModel {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -29,6 +31,10 @@ public class ImportedPlan extends DateBaseModel {
     @NotNull
     @Column(name = "tenant_id", nullable = false)
     private UUID tenantId;
+
+    @Builder.Default
+    @OneToMany(mappedBy = "plan", fetch = FetchType.LAZY)
+    private List<MapVersion> mapVersions = new ArrayList<>();
 
     @NotNull
     @Column(name = "original_file_name", nullable = false)

@@ -14,6 +14,6 @@ public interface CalibrationPointRepository extends JpaRepository<CalibrationPoi
 
     @Modifying
     @Transactional
-    @Query("DELETE FROM CalibrationPoint c WHERE c.planId.id = :planId")
+    @Query("DELETE FROM CalibrationPoint c WHERE c.plan.id = :planId")
     void deleteByPlanId(@Param("planId") UUID planId);
 }

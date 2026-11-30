@@ -93,7 +93,7 @@ dev:
 
 # Monitor (logs)
 .PHONY: logs-all
-logs-all: logs-auth-service logs-gateway-service
+logs-all: logs-auth-service logs-gateway-service logs-map-service
 
 # Inspect (status)
 .PHONY: ps
@@ -111,7 +111,7 @@ restart: down build dev
 
 # clean mvn target directories (for Java services) for all containers
 .PHONY: clean-all
-clean-all: clean-auth-service
+clean-all: clean-auth-service clean-map-service
 
 .PHONY: run-tests
 run-tests: run-auth-tests

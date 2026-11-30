@@ -8,16 +8,20 @@ import lombok.extern.slf4j.Slf4j;
 import map.service.xflow_map_service.dao.CalibratePlanRequest;
 import map.service.xflow_map_service.dao.ControlPointRequest;
 import map.service.xflow_map_service.dto.CalibrationPointResponse;
-import map.service.xflow_map_service.dto.ImportedPlanResponse;
-import map.service.xflow_map_service.models.ImportedPlan;
+import map.service.xflow_map_service.dto.PlanResponse;
+import map.service.xflow_map_service.models.Plan;
+import map.service.xflow_map_service.models.MapVersion;
 import map.service.xflow_map_service.models.CalibrationPoint;
 import map.service.xflow_map_service.models.enums.FileType;
 import map.service.xflow_map_service.models.enums.CalibrationStatus;
+import map.service.xflow_map_service.models.enums.MapVersionStatus;
 import map.service.xflow_map_service.repositories.CalibrationPointRepository;
-import map.service.xflow_map_service.repositories.ImportedPlanRepository;
+import map.service.xflow_map_service.repositories.PlanRepository;
+import map.service.xflow_map_service.repositories.MapVersionRepository;
+import map.service.xflow_map_service.utils.exceptions.MapConflictException;
 import map.service.xflow_map_service.utils.exceptions.ResourceNotFoundException;
 import map.service.xflow_map_service.utils.mappers.CalibrationPointMapper;
-import map.service.xflow_map_service.utils.mappers.ImportedPlanMapper;
+import map.service.xflow_map_service.utils.mappers.PlanMapper;
 import map.service.xflow_map_service.utils.storage.IFileStorage;
 
 import java.util.ArrayList;
@@ -27,16 +31,18 @@ import java.util.UUID;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class ImportedPlanService {
+public class PlanService {
 
     private final IFileStorage fileStorageService;
-    private final ImportedPlanMapper importedPlanMapper;
+    private final PlanMapper planMapper;
     private final CalibrationPointMapper calibrationPointMapper;
-    private final ImportedPlanRepository importedPlanRepository;
+    private final PlanRepository planRepository;
     private final CalibrationPointRepository calibrationPointRepository;
     private final AffineCalibrationService affineCalibrationService;
+    private final MapVersionRepository mapVersionRepository;
+    private final MapVersionService mapVersionService;
 
-    public ImportedPlanResponse uploadPlan(MultipartFile file) {
+    public PlanResponse uploadPlan(MultipartFile file) {
         if (file.isEmpty()) {
             throw new IllegalArgumentException("The file cannot be empty.");
         }
@@ -53,15 +59,15 @@ public class ImportedPlanService {
             }
             relativePath = "plans/" + extension.replace(".", "") + "/" + UUID.randomUUID() + extension;
             String fileUrl = fileStorageService.uploadFile(relativePath, file.getBytes());
-            ImportedPlan importedPlan = ImportedPlan.builder()
+            Plan plan = Plan.builder()
                 .originalFileName(originalFilename)
                 .fileUrl(fileUrl)
                 .fileType(fileType.name())
                 .fileSize(file.getSize())
                 .tenantId(UUID.fromString("00000000-0000-0000-0000-000000000000"))
                 .build();
-            ImportedPlan savedPlan = importedPlanRepository.save(importedPlan);
-            return importedPlanMapper.toResponse(savedPlan);
+            Plan savedPlan = planRepository.save(plan);
+            return planMapper.toResponse(savedPlan);
         } catch (Exception e) {
             if (relativePath != null) {
                 try {
@@ -76,16 +82,16 @@ public class ImportedPlanService {
     }
 
     @Transactional
-    public ImportedPlanResponse updateOpacity(UUID planId, UUID tenantId, int opacity) {
-        ImportedPlan plan = importedPlanRepository.findByIdAndTenantId(planId, tenantId)
+    public PlanResponse updateOpacity(UUID planId, UUID tenantId, int opacity) {
+        Plan plan = planRepository.findByIdAndTenantId(planId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Plan not found: " + planId));
         plan.setOpacityDefault((short) opacity);
-        return importedPlanMapper.toResponse(importedPlanRepository.save(plan));
+        return planMapper.toResponse(planRepository.save(plan));
     }
 
     @Transactional
     public List<CalibrationPointResponse> calibratePlan(UUID planId, UUID tenantId, CalibratePlanRequest request) {
-        ImportedPlan plan = importedPlanRepository.findByIdAndTenantId(planId, tenantId)
+        Plan plan = planRepository.findByIdAndTenantId(planId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Plan d'imposition non trouvé : " + planId));
 
         calibrationPointRepository.deleteByPlanId(planId);
@@ -99,7 +105,7 @@ public class ImportedPlanService {
             Double error = calibrationResult.residualErrors().get(i);
 
             CalibrationPoint entity = new CalibrationPoint();
-            entity.setPlanId(plan);
+            entity.setPlan(plan);
             entity.setPixelX(reqPoint.pixelX());
             entity.setPixelY(reqPoint.pixelY());
             entity.setLatitude(reqPoint.latitude());
@@ -112,8 +118,31 @@ public class ImportedPlanService {
         }
 
         plan.setCalibrationStatus(CalibrationStatus.CALIBRATED);
-        importedPlanRepository.save(plan);
+        planRepository.save(plan);
 
         return pointResponses;
+    }
+
+    @Transactional
+    public PlanResponse associateMapVersion(UUID planId, UUID mapVersionId, UUID tenantId) {
+        Plan plan = planRepository.findByIdAndTenantIdForUpdate(planId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Plan not found: " + planId));
+        MapVersion mapVersion = mapVersionRepository.findByIdAndTenantId(mapVersionId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Map version not found: " + mapVersionId));
+
+        if (MapVersionStatus.DRAFT.equals(mapVersion.getStatus())
+                && mapVersionRepository.existsByPlan_IdAndStatusAndIdNot(
+                        planId, MapVersionStatus.DRAFT, mapVersionId)) {
+            throw new MapConflictException("a-draft-map-version-already-exists-for-plan: " + planId);
+        }
+
+        mapVersionService.markCurrentPublishedUnused(planId, mapVersionId);
+
+        mapVersion.setPlan(plan);
+        mapVersionRepository.save(mapVersion);
+        if (plan.getMapVersions().stream().noneMatch(version -> version.getId().equals(mapVersionId))) {
+            plan.getMapVersions().add(mapVersion);
+        }
+        return planMapper.toResponse(plan);
     }
 }

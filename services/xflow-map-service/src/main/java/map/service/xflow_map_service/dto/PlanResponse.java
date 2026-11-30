@@ -3,9 +3,10 @@ package map.service.xflow_map_service.dto;
 import map.service.xflow_map_service.models.enums.CalibrationStatus;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 
-public record ImportedPlanResponse (
+public record PlanResponse (
     UUID id,
     UUID tenantId,
     String originalFileName,
@@ -17,6 +18,7 @@ public record ImportedPlanResponse (
     UUID createdBy,
     UUID updatedBy,
     OffsetDateTime createdAt,
-    OffsetDateTime updatedAt
+    OffsetDateTime updatedAt,
+    List<UUID> mapVersionIds
 ) {
 }
