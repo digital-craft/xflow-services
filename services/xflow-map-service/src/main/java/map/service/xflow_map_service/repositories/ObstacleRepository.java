@@ -11,6 +11,8 @@ public interface ObstacleRepository extends JpaRepository<Obstacle, UUID> {
     
     List<Obstacle> findByMapVersion_IdAndActiveTrue(UUID mapVersionId);
 
+    List<Obstacle> findAllByMapVersion_IdAndActiveTrue(UUID mapVersionId);
+
     Optional<Obstacle> findByIdAndMapVersion_IdAndActiveTrue(UUID id, UUID mapVersionId);
 
     void deleteByMapVersion_Id(UUID mapVersionId);
