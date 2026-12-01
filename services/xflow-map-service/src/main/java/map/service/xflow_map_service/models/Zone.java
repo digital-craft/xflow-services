@@ -7,7 +7,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
-import org.geojson.Geometry;
+import org.locationtech.jts.geom.Geometry;
 import lombok.experimental.SuperBuilder;
 import map.service.xflow_map_service.models.bases.DateBaseModel;
 
@@ -41,8 +41,8 @@ public class Zone extends DateBaseModel {
     private Integer capacityMax;
 
     @NotNull
-    @Column(name = "geom", nullable = false, columnDefinition = "geometry(Geometry,4326)")
-    private Geometry<?> geom;
+    @Column(name = "geom", nullable = false)
+    private Geometry geom;
 
     @NotNull
     @Builder.Default
