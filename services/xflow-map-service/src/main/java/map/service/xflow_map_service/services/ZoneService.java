@@ -2,6 +2,7 @@ package map.service.xflow_map_service.services;
 
 import lombok.RequiredArgsConstructor;
 import map.service.xflow_map_service.dao.CreateZoneRequest;
+import map.service.xflow_map_service.dao.UpdateZoneCapacityRequest;
 import map.service.xflow_map_service.dto.ZoneResponse;
 import map.service.xflow_map_service.models.MapVersion;
 import map.service.xflow_map_service.models.Zone;
@@ -70,6 +71,28 @@ public class ZoneService {
         zone.setZoneType(zoneType);
 
         return zoneMapper.toResponse(zoneRepository.save(zone));
+    }
+
+    @Transactional
+    public ZoneResponse updateCapacity(UUID tenantId, UUID zoneId, UpdateZoneCapacityRequest request) {
+        if (request == null || request.capacityMax() == null || request.capacityMax() <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Zone capacity must be greater than zero."
+            );
+        }
+
+        Zone zone = zoneRepository.findById(zoneId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Zone not found"));
+
+        UUID zoneTenantId = zone.getMapVersion().getTenantId();
+        if (!tenantId.equals(zoneTenantId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to this zone");
+        }
+
+        zone.setCapacityMax(request.capacityMax());
+        Zone saved = zoneRepository.save(zone);
+        return zoneMapper.toResponse(saved);
     }
 
     @Transactional
