@@ -43,6 +43,6 @@ public class ZoneTypeController {
     @DeleteMapping("/{id}")
     public ResponseEntity<XflowResponse<Void>> delete(@RequestHeader("X-Tenant-ID") UUID tenantId, @PathVariable UUID id) {
         zoneTypeService.delete(tenantId, id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(new XflowResponse<>("zone-type-deleted", null));
     }
 }

@@ -7,6 +7,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.support.WebExchangeBindException;
 import map.service.xflow_map_service.utils.exceptions.GraphNotConnectedException;
 import map.service.xflow_map_service.utils.exceptions.MapConflictException;
@@ -94,6 +95,17 @@ public class GlobalExceptionHandler {
                 HttpStatus.NOT_FOUND.value()
         );
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleResponseStatusException(ResponseStatusException ex) {
+        HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
+        ErrorResponse response = new ErrorResponse(
+                status.name(),
+                ex.getReason() == null ? status.getReasonPhrase() : ex.getReason(),
+                status.value()
+        );
+        return ResponseEntity.status(status).body(response);
     }
 
     @ExceptionHandler(MapDomainException.class)
