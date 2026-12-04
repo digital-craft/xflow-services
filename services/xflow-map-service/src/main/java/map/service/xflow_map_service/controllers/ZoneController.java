@@ -2,8 +2,7 @@ package map.service.xflow_map_service.controllers;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import map.service.xflow_map_service.dao.CreateZoneRequest;
-import map.service.xflow_map_service.dao.UpdateZoneCapacityRequest;
+import map.service.xflow_map_service.dao.ZoneRequest;
 import map.service.xflow_map_service.dto.ZoneResponse;
 import map.service.xflow_map_service.dto.XflowResponse;
 import map.service.xflow_map_service.services.ZoneService;
@@ -11,7 +10,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -49,7 +47,7 @@ public class ZoneController {
     public ResponseEntity<XflowResponse<ZoneResponse>> create(
             @RequestHeader("X-Tenant-ID") UUID tenantId,
             @PathVariable UUID mapVersionId,
-            @Valid @RequestBody CreateZoneRequest request) {
+            @Valid @RequestBody ZoneRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(new XflowResponse<>("zone-created", zoneService.create(tenantId, mapVersionId, request)));
     }
 
@@ -58,17 +56,8 @@ public class ZoneController {
             @RequestHeader("X-Tenant-ID") UUID tenantId,
             @PathVariable UUID mapVersionId,
             @PathVariable UUID zoneId,
-            @Valid @RequestBody CreateZoneRequest request) {
+            @Valid @RequestBody ZoneRequest request) {
         return ResponseEntity.ok(new XflowResponse<>("zone-updated", zoneService.update(tenantId, mapVersionId, zoneId, request)));
-    }
-
-    @PutMapping("/{id}/capacity")
-    public ResponseEntity<XflowResponse<ZoneResponse>> updateCapacity(
-            @RequestHeader("X-Tenant-ID") UUID tenantId,
-            @PathVariable UUID id,
-            @Valid @RequestBody UpdateZoneCapacityRequest request
-    ) {
-        return ResponseEntity.ok(new XflowResponse<>("zone-capacity-updated", zoneService.updateCapacity(tenantId, id, request)));
     }
 
     @DeleteMapping("/{zoneId}")

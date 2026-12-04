@@ -9,12 +9,16 @@ import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.PrecisionModel;
 import org.locationtech.jts.io.geojson.GeoJsonReader;
 import org.locationtech.jts.io.geojson.GeoJsonWriter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
 public class GeoJsonGeometryMapper {
 
-    private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
+    @Value("${spatial.srid:4326}")
+    private int SRID;
+
+    private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), SRID);
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public Geometry toGeometry(GeoJsonObject geoJsonObject) {
@@ -29,7 +33,7 @@ public class GeoJsonGeometryMapper {
             } else if (!(geometry instanceof MultiPolygon)) {
                 throw new IllegalArgumentException("Zone geometry must be a Polygon or MultiPolygon.");
             }
-            geometry.setSRID(4326);
+            geometry.setSRID(SRID);
             return geometry;
         } catch (IllegalArgumentException e) {
             throw e;

@@ -1,17 +1,13 @@
 package map.service.xflow_map_service.services;
 
 import lombok.RequiredArgsConstructor;
-import map.service.xflow_map_service.dao.CreateZoneRequest;
-import map.service.xflow_map_service.dao.UpdateZoneCapacityRequest;
+import map.service.xflow_map_service.dao.ZoneRequest;
 import map.service.xflow_map_service.dto.ZoneResponse;
 import map.service.xflow_map_service.models.MapVersion;
 import map.service.xflow_map_service.models.Zone;
 import map.service.xflow_map_service.models.ZoneType;
-import map.service.xflow_map_service.models.enums.MapVersionStatus;
-import map.service.xflow_map_service.repositories.MapVersionRepository;
 import map.service.xflow_map_service.repositories.ZoneRepository;
 import map.service.xflow_map_service.repositories.ZoneTypeRepository;
-import map.service.xflow_map_service.utils.exceptions.MapConflictException;
 import map.service.xflow_map_service.utils.exceptions.ResourceNotFoundException;
 import map.service.xflow_map_service.utils.mappers.ZoneMapper;
 import org.springframework.http.HttpStatus;
@@ -26,30 +22,31 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ZoneService {
 
+    private final MapVersionService mapVersionService;
     private final ZoneRepository zoneRepository;
-    private final MapVersionRepository mapVersionRepository;
     private final ZoneTypeRepository zoneTypeRepository;
     private final ZoneMapper zoneMapper;
 
     @Transactional(readOnly = true)
     public List<ZoneResponse> findAll(UUID tenantId, UUID mapVersionId) {
-        validateMapVersionForTenant(mapVersionId, tenantId);
-        return zoneMapper.toResponseList(zoneRepository.findByMapVersion_IdAndActiveTrue(mapVersionId));
+        mapVersionService.validateMapVersionForTenant(mapVersionId, tenantId);
+        return zoneMapper.toResponseList(zoneRepository.findByMapVersion_Id(mapVersionId));
     }
 
     @Transactional(readOnly = true)
     public ZoneResponse findById(UUID tenantId, UUID mapVersionId, UUID zoneId) {
-        validateMapVersionForTenant(mapVersionId, tenantId);
-        Zone zone = findActiveZone(mapVersionId, zoneId);
+        mapVersionService.validateMapVersionForTenant(mapVersionId, tenantId);
+        Zone zone = zoneRepository.findByIdAndMapVersion_Id(zoneId, mapVersionId)
+                .orElseThrow(() -> new ResourceNotFoundException("zone-not-found: " + zoneId));
         return zoneMapper.toResponse(zone);
     }
 
     @Transactional
-    public ZoneResponse create(UUID tenantId, UUID mapVersionId, CreateZoneRequest request) {
-        MapVersion mapVersion = validateDraftMapVersionForTenant(mapVersionId, tenantId);
+    public ZoneResponse create(UUID tenantId, UUID mapVersionId, ZoneRequest request) {
+        MapVersion mapVersion = mapVersionService.validateDraftMapVersionForTenant(mapVersionId, tenantId);
+        validateZoneDetails(request);
         validateCapacity(request.capacityMax());
         ZoneType zoneType = validateZoneTypeForTenant(request.zoneType(), tenantId);
-        validateGeometry(request);
 
         Zone zone = zoneMapper.toEntity(request);
         zone.setMapVersion(mapVersion);
@@ -59,67 +56,47 @@ public class ZoneService {
     }
 
     @Transactional
-    public ZoneResponse update(UUID tenantId, UUID mapVersionId, UUID zoneId, CreateZoneRequest request) {
-        MapVersion mapVersion = validateDraftMapVersionForTenant(mapVersionId, tenantId);
-        validateCapacity(request.capacityMax());
-        ZoneType zoneType = validateZoneTypeForTenant(request.zoneType(), tenantId);
-        validateGeometry(request);
+    public ZoneResponse update(UUID tenantId, UUID mapVersionId, UUID zoneId, ZoneRequest request) {
+        MapVersion mapVersion = mapVersionService.validateDraftMapVersionForTenant(mapVersionId, tenantId);
+        if (request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Zone request is required.");
+        }
 
-        Zone zone = findActiveZone(mapVersionId, zoneId);
+        if (request.capacityMax() != null) {
+            validateCapacity(request.capacityMax());
+        }
+        if (request.name() != null && request.name().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Zone name cannot be blank.");
+        }
+        if (request.geometry() != null) {
+            validateZoneGeometry(request.geometry());
+        }
+        ZoneType zoneType = request.zoneType() == null
+                ? null
+                : validateZoneTypeForTenant(request.zoneType(), tenantId);
+
+        Zone zone = zoneRepository.findByIdAndMapVersion_Id(zoneId, mapVersionId)
+                .orElseThrow(() -> new ResourceNotFoundException("zone-not-found: " + zoneId));
         zoneMapper.updateEntityFromRequest(request, zone);
         zone.setMapVersion(mapVersion);
-        zone.setZoneType(zoneType);
+        if (zoneType != null) {
+            zone.setZoneType(zoneType);
+        }
 
         return zoneMapper.toResponse(zoneRepository.save(zone));
     }
 
     @Transactional
-    public ZoneResponse updateCapacity(UUID tenantId, UUID zoneId, UpdateZoneCapacityRequest request) {
-        if (request == null || request.capacityMax() == null || request.capacityMax() <= 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Zone capacity must be greater than zero."
-            );
-        }
-
-        Zone zone = zoneRepository.findById(zoneId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Zone not found"));
-
-        UUID zoneTenantId = zone.getMapVersion().getTenantId();
-        if (!tenantId.equals(zoneTenantId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to this zone");
-        }
-
-        zone.setCapacityMax(request.capacityMax());
-        Zone saved = zoneRepository.save(zone);
-        return zoneMapper.toResponse(saved);
-    }
-
-    @Transactional
     public void delete(UUID tenantId, UUID mapVersionId, UUID zoneId) {
-        validateDraftMapVersionForTenant(mapVersionId, tenantId);
-        Zone zone = findActiveZone(mapVersionId, zoneId);
-        zone.setActive(false);
-        zoneRepository.save(zone);
+        Zone zone = zoneRepository.findByIdAndMapVersion_Id(zoneId, mapVersionId)
+                .orElseThrow(() -> new ResourceNotFoundException("zone-not-found: " + zoneId));
+        zoneRepository.delete(zone);
     }
 
     public void validateCapacity(Integer capacityMax) {
         if (capacityMax == null || capacityMax < 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Zone capacity must be greater than zero.");
         }
-    }
-
-    public MapVersion validateMapVersionForTenant(UUID mapVersionId, UUID tenantId) {
-        return mapVersionRepository.findByIdAndTenantId(mapVersionId, tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("map-version-not-found: " + mapVersionId));
-    }
-
-    public MapVersion validateDraftMapVersionForTenant(UUID mapVersionId, UUID tenantId) {
-        MapVersion mapVersion = validateMapVersionForTenant(mapVersionId, tenantId);
-        if (!MapVersionStatus.DRAFT.equals(mapVersion.getStatus())) {
-            throw new MapConflictException("zones-can-only-be-modified-on-draft-map-versions: " + mapVersionId);
-        }
-        return mapVersion;
     }
 
     public ZoneType validateZoneTypeForTenant(UUID zoneTypeId, UUID tenantId) {
@@ -131,14 +108,22 @@ public class ZoneService {
         return zoneType;
     }
 
-    private Zone findActiveZone(UUID mapVersionId, UUID zoneId) {
-        return zoneRepository.findByIdAndMapVersion_IdAndActiveTrue(zoneId, mapVersionId)
-                .orElseThrow(() -> new ResourceNotFoundException("zone-not-found: " + zoneId));
+    private void validateZoneDetails(ZoneRequest request) {
+        if (request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Zone request is required.");
+        }
+        if (request.zoneType() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Zone type is required.");
+        }
+        if (request.name() == null || request.name().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Zone name is required.");
+        }
+        validateZoneGeometry(request.geometry());
     }
 
-    private void validateGeometry(CreateZoneRequest request) {
-        if (!(request.geometry() instanceof org.geojson.Polygon)
-                && !(request.geometry() instanceof org.geojson.MultiPolygon)) {
+    private void validateZoneGeometry(org.geojson.GeoJsonObject geometry) {
+        if (!(geometry instanceof org.geojson.Polygon)
+                && !(geometry instanceof org.geojson.MultiPolygon)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Zone geometry must be a Polygon or MultiPolygon.");
         }
     }

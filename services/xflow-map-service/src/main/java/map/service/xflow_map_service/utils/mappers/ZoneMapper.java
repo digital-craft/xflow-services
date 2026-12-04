@@ -1,6 +1,6 @@
 package map.service.xflow_map_service.utils.mappers;
 
-import map.service.xflow_map_service.dao.CreateZoneRequest;
+import map.service.xflow_map_service.dao.ZoneRequest;
 import map.service.xflow_map_service.dto.ZoneResponse;
 import map.service.xflow_map_service.models.Zone;
 import org.mapstruct.BeanMapping;
@@ -27,7 +27,7 @@ public interface ZoneMapper {
     @Mapping(target = "updatedBy", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
-    Zone toEntity(CreateZoneRequest request);
+    Zone toEntity(ZoneRequest request);
 
     @Mapping(target = "mapVersion", source = "mapVersion.id")
     @Mapping(target = "zoneType", source = "zoneType.id")
@@ -45,5 +45,5 @@ public interface ZoneMapper {
     @Mapping(target = "updatedBy", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
-    void updateEntityFromRequest(CreateZoneRequest request, @MappingTarget Zone zone);
+    void updateEntityFromRequest(ZoneRequest request, @MappingTarget Zone zone);
 }
