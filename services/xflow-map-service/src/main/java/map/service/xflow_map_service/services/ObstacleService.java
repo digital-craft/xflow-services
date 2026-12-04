@@ -2,23 +2,18 @@ package map.service.xflow_map_service.services;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import map.service.xflow_map_service.dao.CreateObstacleRequest;
-import map.service.xflow_map_service.dao.UpdateObstacleRequest;
+import map.service.xflow_map_service.dao.ObstacleRequest;
 import map.service.xflow_map_service.dto.ObstacleResponse;
 import map.service.xflow_map_service.utils.mappers.GeoJsonLineStringMapper;
 import map.service.xflow_map_service.utils.mappers.ObstacleMapper;
 import map.service.xflow_map_service.models.MapVersion;
 import map.service.xflow_map_service.models.Obstacle;
-import map.service.xflow_map_service.models.enums.MapVersionStatus;
-import map.service.xflow_map_service.repositories.MapVersionRepository;
 import map.service.xflow_map_service.repositories.ObstacleRepository;
-import map.service.xflow_map_service.utils.exceptions.MapConflictException;
 import map.service.xflow_map_service.utils.exceptions.ResourceNotFoundException;
 
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.LineString;
 import org.locationtech.jts.geom.GeometryFactory;
-import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -34,100 +29,86 @@ import java.util.Optional;
 public class ObstacleService {
     
     @Value("${spatial.snap-distance-meters:2.0}")
-    private double snapDistanceMeters;
+    private double SNAP_DISTANCE_METERS;
 
+    private final MapVersionService mapVersionService;
     private final ObstacleRepository obstacleRepository;
-    private final MapVersionRepository mapVersionRepository;
     private final GeoJsonLineStringMapper lineStringMapper;
     private final ObstacleMapper obstacleMapper;
 
     @Transactional
-    public ObstacleResponse createObstacle(UUID mapVersionId, CreateObstacleRequest request) {
-        MapVersion mapVersion = getDraftMapVersion(mapVersionId);
+    public ObstacleResponse createObstacle(UUID tenantId, UUID mapVersionId, ObstacleRequest request) {
+        if (request.geometry() == null) {
+            throw new IllegalArgumentException("Geometry is required");
+        }
+        MapVersion mapVersion = mapVersionService.validateDraftMapVersionForTenant(mapVersionId, tenantId);
         LineString rawLineString = lineStringMapper.toLineString(request.geometry());
-        LineString snappedLineString = snapEndpoints(mapVersion.getId(), rawLineString, snapDistanceMeters);
+        LineString snappedLineString = snapEndpoints(mapVersion.getId(), rawLineString, SNAP_DISTANCE_METERS);
 
         Obstacle obstacle = new Obstacle();
         obstacle.setMapVersion(mapVersion);
         obstacle.setGeom(snappedLineString);
-        obstacle.setActive(true);
+        obstacle.setActive(false);
 
         Obstacle saved = obstacleRepository.save(obstacle);
         return obstacleMapper.toResponse(saved);
     }
 
     @Transactional
-    public ObstacleResponse updateObstacle(UUID mapVersionId, UUID obstacleId, UpdateObstacleRequest request) {
-        getDraftMapVersion(mapVersionId);
-        Obstacle obstacle = obstacleRepository.findByIdAndMapVersion_IdAndActiveTrue(obstacleId, mapVersionId)
+    public ObstacleResponse updateObstacle(UUID tenantId, UUID mapVersionId, UUID obstacleId, ObstacleRequest request) {
+        mapVersionService.validateDraftMapVersionForTenant(tenantId, mapVersionId);
+        Obstacle obstacle = obstacleRepository.findByIdAndMapVersion_IdAndActiveFalse(obstacleId, mapVersionId)
                 .orElseThrow(() -> new ResourceNotFoundException("obstacle-not-found: " + obstacleId));
 
-        obstacle.setGeom(lineStringMapper.toLineString(request.geometry()));
+        if (request.geometry() != null) {
+            LineString rawLineString = lineStringMapper.toLineString(request.geometry());
+            LineString snappedLineString = snapEndpoints(mapVersionId, rawLineString, SNAP_DISTANCE_METERS);
+            obstacle.setGeom(snappedLineString);
+        }
+        if (request.properties() != null && request.properties().active() != null) {
+            obstacle.setActive(request.properties().active());
+        }
         return obstacleMapper.toResponse(obstacleRepository.save(obstacle));
     }
 
     @Transactional
-    public void deleteObstacle(UUID mapVersionId, UUID obstacleId) {
-        getDraftMapVersion(mapVersionId);
-        Obstacle obstacle = obstacleRepository.findByIdAndMapVersion_IdAndActiveTrue(obstacleId, mapVersionId)
+    public void deleteObstacle(UUID tenantId, UUID mapVersionId, UUID obstacleId) {
+        mapVersionService.validateDraftMapVersionForTenant(mapVersionId, tenantId);
+        Obstacle obstacle = obstacleRepository.findByIdAndMapVersion_Id(obstacleId, mapVersionId)
                 .orElseThrow(() -> new ResourceNotFoundException("obstacle-not-found: " + obstacleId));
 
-        obstacle.setActive(false);
-        obstacleRepository.save(obstacle);
+        obstacleRepository.delete(obstacle);
     }
 
     @Transactional(readOnly = true)
-    public List<ObstacleResponse> getObstaclesByVersion(UUID mapVersionId) {
-        return obstacleRepository.findByMapVersion_IdAndActiveTrue(mapVersionId)
+    public List<ObstacleResponse> getObstaclesByVersion(UUID tenantId, UUID mapVersionId) {
+        mapVersionService.validateMapVersionForTenant(mapVersionId, tenantId);
+        return obstacleRepository.findAllByMapVersion_Id(mapVersionId)
                 .stream()
                 .map(obstacleMapper::toResponse)
                 .toList();
     }
 
-    private MapVersion getDraftMapVersion(UUID mapVersionId) {
-        MapVersion mapVersion = mapVersionRepository.findById(mapVersionId)
-                .orElseThrow(() -> new ResourceNotFoundException("map-version-not-found: " + mapVersionId));
-        if (!MapVersionStatus.DRAFT.equals(mapVersion.getStatus())) {
-            throw new MapConflictException("obstacles-can-only-be-modified-on-draft-map-versions: " + mapVersionId);
-        }
-        return mapVersion;
+    @Transactional(readOnly = true)
+    public ObstacleResponse getObstacleById(UUID tenantId, UUID mapVersionId, UUID obstacleId) {
+        mapVersionService.validateMapVersionForTenant(mapVersionId, tenantId);
+        Obstacle obstacle = obstacleRepository.findByIdAndMapVersion_Id(obstacleId, mapVersionId)
+                .orElseThrow(() -> new ResourceNotFoundException("obstacle-not-found: " + obstacleId));
+        return obstacleMapper.toResponse(obstacle);
     }
     
     public Optional<Coordinate> findClosestEndpoint(UUID mapVersionId, Coordinate target, double maxDistance) {
-        System.out.println("Finding closest endpoint for mapVersionId: " + mapVersionId + ", target: " + target + ", maxDistance: " + maxDistance);
         if (target == null) {
             return Optional.empty();
         }
 
-        List<Obstacle> existingObstacles = obstacleRepository.findAllByMapVersion_IdAndActiveTrue(mapVersionId);
-
-        Coordinate closest = null;
-        double minDistance = Double.MAX_VALUE;
-
-        for (Obstacle existing : existingObstacles) {
-            LineString geom = existing.getGeom();
-            if (geom == null || geom.isEmpty()) {
-                continue;
-            }
-
-            Point startPt = geom.getStartPoint();
-            Point endPt = geom.getEndPoint();
-
-            for (Point candidatePt : List.of(startPt, endPt)) {
-                if (candidatePt == null) {
-                    continue;
-                }
-                Coordinate candidateCoord = candidatePt.getCoordinate();
-                double distance = target.distance(candidateCoord);
-
-                if (distance < maxDistance && distance < minDistance) {
-                    minDistance = distance;
-                    closest = candidateCoord.copy();
-                }
-            }
-        }
-
-        return Optional.ofNullable(closest);
+        return obstacleRepository.findClosestEndpoint(
+            mapVersionId,
+            target.x,
+            target.y,
+            maxDistance
+        )
+        .map(endpoint -> new Coordinate(endpoint.getLongitude(), endpoint.getLatitude()));
     }
 
     public LineString snapEndpoints(UUID mapVersionId, LineString lineString, double maxDistance) {

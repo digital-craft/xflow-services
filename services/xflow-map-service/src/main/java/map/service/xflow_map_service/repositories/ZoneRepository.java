@@ -9,7 +9,7 @@ import java.util.UUID;
 
 public interface ZoneRepository extends JpaRepository<Zone, UUID> {
 
-    List<Zone> findByMapVersion_IdAndActiveTrue(UUID mapVersionId);
+    List<Zone> findByMapVersion_Id(UUID mapVersionId);
 
-    Optional<Zone> findByIdAndMapVersion_IdAndActiveTrue(UUID id, UUID mapVersionId);
+    Optional<Zone> findByIdAndMapVersion_Id(UUID id, UUID mapVersionId);
 }

@@ -8,12 +8,16 @@ import org.locationtech.jts.geom.LineString;
 import org.locationtech.jts.geom.PrecisionModel;
 import org.locationtech.jts.io.geojson.GeoJsonReader;
 import org.locationtech.jts.io.geojson.GeoJsonWriter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
 public class GeoJsonLineStringMapper {
 
-    private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
+    @Value("${spatial.srid:4326}")
+    private int SRID;
+
+    private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), SRID);
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public LineString toLineString(GeoJsonObject geoJsonObject) {
@@ -26,7 +30,7 @@ public class GeoJsonLineStringMapper {
             Geometry geometry = reader.read(json);
 
             if (geometry instanceof LineString lineString) {
-                lineString.setSRID(4326);
+                lineString.setSRID(SRID);
                 return lineString;
             }
             throw new IllegalArgumentException("Provided GeoJSON geometry must be a LineString.");

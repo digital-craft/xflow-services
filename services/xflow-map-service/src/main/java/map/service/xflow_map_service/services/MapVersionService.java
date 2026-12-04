@@ -126,4 +126,17 @@ public class MapVersionService {
         mapVersionRepository.delete(mapVersion);
     }
 
+    public MapVersion validateMapVersionForTenant(UUID mapVersionId, UUID tenantId) {
+        return mapVersionRepository.findByIdAndTenantId(mapVersionId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("map-version-not-found: " + mapVersionId));
+    }
+
+    public MapVersion validateDraftMapVersionForTenant(UUID mapVersionId, UUID tenantId) {
+        MapVersion mapVersion = validateMapVersionForTenant(mapVersionId, tenantId);
+        if (!MapVersionStatus.DRAFT.equals(mapVersion.getStatus())) {
+            throw new MapConflictException("zones-can-only-be-modified-on-draft-map-versions: " + mapVersionId);
+        }
+        return mapVersion;
+    }
+
 }
