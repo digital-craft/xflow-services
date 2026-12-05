@@ -10,6 +10,7 @@ import map.service.xflow_map_service.dto.XflowResponse;
 import map.service.xflow_map_service.services.MapVersionService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -24,6 +26,14 @@ import java.util.UUID;
 public class MapVersionController {
 
     private final MapVersionService mapVersionService;
+
+    @GetMapping("/plans/{planId}/map-versions")
+    public ResponseEntity<XflowResponse<List<MapVersionResponse>>> getAllByPlan(
+            @PathVariable UUID planId,
+            @RequestHeader("X-Tenant-ID") UUID tenantId) {
+        List<MapVersionResponse> response = mapVersionService.getAllByPlan(planId, tenantId);
+        return ResponseEntity.ok(new XflowResponse<>("map-version-list-retrieved-successfully", response));
+    }
 
     @PostMapping("/plans/{planId}/map-version")
     public ResponseEntity<XflowResponse<MapVersionResponse>> createDraft(
@@ -53,10 +63,10 @@ public class MapVersionController {
     }
 
     @DeleteMapping("/map-version/{mapVersionId}")
-    public ResponseEntity<Void> delete(
+    public ResponseEntity<XflowResponse<Void>> delete(
             @PathVariable UUID mapVersionId,
             @RequestHeader("X-Tenant-ID") UUID tenantId) {
         mapVersionService.delete(mapVersionId, tenantId);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(new XflowResponse<>("map-version-deleted-successfully", null));
     }
 }

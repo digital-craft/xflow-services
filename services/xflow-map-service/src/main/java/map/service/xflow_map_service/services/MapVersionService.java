@@ -1,8 +1,13 @@
 package map.service.xflow_map_service.services;
 
 import java.time.OffsetDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
+import org.locationtech.jts.geom.LineString;
+import org.locationtech.jts.geom.Point;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -13,12 +18,20 @@ import map.service.xflow_map_service.dao.MapVersionDAO.CreateMapVersionRequest;
 import map.service.xflow_map_service.dao.MapVersionDAO.PublishMapVersionRequest;
 import map.service.xflow_map_service.dao.MapVersionDAO.UpdateMapVersionRequest;
 import map.service.xflow_map_service.dto.MapVersionResponse;
+import map.service.xflow_map_service.models.GraphEdge;
+import map.service.xflow_map_service.models.GraphNode;
 import map.service.xflow_map_service.models.MapVersion;
+import map.service.xflow_map_service.models.Obstacle;
 import map.service.xflow_map_service.models.Plan;
+import map.service.xflow_map_service.models.Zone;
 import map.service.xflow_map_service.models.enums.MapVersionStatus;
 import map.service.xflow_map_service.models.enums.MapVersionUrgency;
+import map.service.xflow_map_service.repositories.GraphEdgeRepository;
+import map.service.xflow_map_service.repositories.GraphNodeRepository;
 import map.service.xflow_map_service.repositories.MapVersionRepository;
+import map.service.xflow_map_service.repositories.ObstacleRepository;
 import map.service.xflow_map_service.repositories.PlanRepository;
+import map.service.xflow_map_service.repositories.ZoneRepository;
 import map.service.xflow_map_service.utils.exceptions.MapConflictException;
 import map.service.xflow_map_service.utils.exceptions.ResourceNotFoundException;
 import map.service.xflow_map_service.utils.mappers.MapVersionMapper;
@@ -30,6 +43,10 @@ public class MapVersionService {
     private final MapVersionRepository mapVersionRepository;
     private final PlanRepository planRepository;
     private final MapVersionMapper mapVersionMapper;
+    private final ZoneRepository zoneRepository;
+    private final GraphNodeRepository graphNodeRepository;
+    private final GraphEdgeRepository graphEdgeRepository;
+    private final ObstacleRepository obstacleRepository;
 
     @Transactional
     public MapVersionResponse createDraft(UUID planId, UUID tenantId, CreateMapVersionRequest request) {
@@ -40,21 +57,81 @@ public class MapVersionService {
             throw new MapConflictException("a-draft-map-version-already-exists-for-plan: " + planId);
         }
 
+        var previousVersion = mapVersionRepository.findFirstByPlan_IdAndTenantIdOrderBySequenceNumberDesc(
+                planId, tenantId);
         MapVersion mapVersion = mapVersionMapper.toEntity(request);
         Integer lastSequence = mapVersionRepository.findMaxSequenceNumberByTenantId(plan.getTenantId());
         mapVersion.setSequenceNumber(lastSequence + 1);
         mapVersion.setTenantId(plan.getTenantId());
         mapVersion.setPlan(plan);
         mapVersion.setStatus(MapVersionStatus.DRAFT);
+        mapVersion.setAffectedLayers(new String[0]);
         if (mapVersion.getUrgency() == null) {
             mapVersion.setUrgency(MapVersionUrgency.NORMAL);
         }
-        if (mapVersion.getAffectedLayers() == null) {
-            mapVersion.setAffectedLayers(new String[0]);
-        }
 
         MapVersion saved = mapVersionRepository.save(mapVersion);
+        previousVersion.ifPresent(previous -> copyGeometry(previous, saved));
         return mapVersionMapper.toResponse(saved);
+    }
+
+    private void copyGeometry(MapVersion source, MapVersion target) {
+        List<Zone> zones = (List<Zone>) zoneRepository.findByMapVersion_Id(source.getId()).stream()
+                .map(zone -> Zone.builder()
+                        .mapVersion(target)
+                        .zoneType(zone.getZoneType())
+                        .name(zone.getName())
+                        .capacityMax(zone.getCapacityMax())
+                        .geom(zone.getGeom().copy())
+                        .active(zone.getActive())
+                        .build())
+                .toList();
+        zoneRepository.saveAll(zones);
+
+        List<GraphNode> sourceNodes = graphNodeRepository.findAllByMapVersion_Id(source.getId());
+        List<GraphNode> copiedNodes = (List<GraphNode>) sourceNodes.stream()
+                .map(node -> GraphNode.builder()
+                        .mapVersion(target)
+                        .geom((Point) node.getGeom().copy())
+                        .active(node.getActive())
+                        .build())
+                .toList();
+        List<GraphNode> savedNodes = graphNodeRepository.saveAllAndFlush(copiedNodes);
+        Map<UUID, GraphNode> copiedNodesBySourceId = new HashMap<>();
+        for (int i = 0; i < sourceNodes.size(); i++) {
+            copiedNodesBySourceId.put(sourceNodes.get(i).getId(), savedNodes.get(i));
+        }
+
+        List<GraphEdge> edges = (List<GraphEdge>) graphEdgeRepository.findAllByMapVersion_IdOrderByEdgeIdAsc(source.getId()).stream()
+                .map(edge -> {
+                    GraphNode sourceNode = copiedNodesBySourceId.get(edge.getSourceNodeId());
+                    GraphNode targetNode = copiedNodesBySourceId.get(edge.getTargetNodeId());
+                    if (sourceNode == null || targetNode == null) {
+                        throw new IllegalStateException(
+                                "graph-edge-references-node-outside-map-version: " + edge.getId());
+                    }
+                    return GraphEdge.builder()
+                            .mapVersion(target)
+                            .sourceNodeId(sourceNode.getId())
+                            .targetNodeId(targetNode.getId())
+                            .geom((LineString) edge.getGeom().copy())
+                            .weightBase(edge.getWeightBase())
+                            .active(edge.getActive())
+                            .source(sourceNode.getNodeId())
+                            .target(targetNode.getNodeId())
+                            .build();
+                })
+                .toList();
+        graphEdgeRepository.saveAll(edges);
+
+        List<Obstacle> obstacles = (List<Obstacle>) obstacleRepository.findAllByMapVersion_Id(source.getId()).stream()
+                .map(obstacle -> Obstacle.builder()
+                        .mapVersion(target)
+                        .geom((LineString) obstacle.getGeom().copy())
+                        .active(obstacle.getActive())
+                        .build())
+                .toList();
+        obstacleRepository.saveAll(obstacles);
     }
 
     public MapVersionResponse getById(UUID id) {
@@ -66,6 +143,16 @@ public class MapVersionService {
     public Page<MapVersionResponse> getAllByTenant(UUID tenantId, Pageable pageable) {
         return mapVersionRepository.findByTenantId(tenantId, pageable)
                 .map(mapVersionMapper::toResponse);
+    }
+
+    public List<MapVersionResponse> getAllByPlan(UUID planId, UUID tenantId) {
+        planRepository.findByIdAndTenantId(planId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("plan-not-found: " + planId));
+
+        return mapVersionRepository.findAllByPlan_IdAndTenantIdOrderBySequenceNumberDesc(planId, tenantId)
+                .stream()
+                .map(mapVersionMapper::toResponse)
+                .toList();
     }
 
     @Transactional

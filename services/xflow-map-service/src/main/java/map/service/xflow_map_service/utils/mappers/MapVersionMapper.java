@@ -26,6 +26,7 @@ public interface MapVersionMapper {
     @Mapping(target = "sequenceNumber", ignore = true)
     @Mapping(target = "status", ignore = true)
     @Mapping(target = "tenantId", ignore = true)
+    @Mapping(target = "affectedLayers", ignore = true)
     MapVersion toEntity(CreateMapVersionRequest request);
 
     @Mapping(target = "planId", source = "plan.id")

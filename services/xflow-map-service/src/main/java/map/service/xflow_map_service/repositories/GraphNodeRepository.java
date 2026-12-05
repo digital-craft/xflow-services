@@ -31,5 +31,7 @@ public interface GraphNodeRepository extends JpaRepository<GraphNode, UUID> {
 
     Optional<GraphNode> findByIdAndMapVersion_Id(UUID id, UUID mapVersionId);
 
+    List<GraphNode> findAllByMapVersion_Id(UUID mapVersionId);
+
     List<GraphNode> findAllByMapVersion_IdAndActiveTrueOrderByNodeIdAsc(UUID mapVersionId);
 }

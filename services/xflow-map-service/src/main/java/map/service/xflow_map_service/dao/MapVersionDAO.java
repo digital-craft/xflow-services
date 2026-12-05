@@ -8,8 +8,7 @@ public class MapVersionDAO {
 
     public record CreateMapVersionRequest(
         String changeSummary,
-        MapVersionUrgency urgency,
-        String[] affectedLayers
+        MapVersionUrgency urgency
     ) {}
 
     public record UpdateMapVersionRequest(
