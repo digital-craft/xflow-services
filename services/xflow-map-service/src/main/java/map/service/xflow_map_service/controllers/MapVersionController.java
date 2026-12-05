@@ -8,6 +8,8 @@ import map.service.xflow_map_service.dao.MapVersionDAO.UpdateMapVersionRequest;
 import map.service.xflow_map_service.dto.MapVersionResponse;
 import map.service.xflow_map_service.dto.XflowResponse;
 import map.service.xflow_map_service.services.MapVersionService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +29,14 @@ public class MapVersionController {
 
     private final MapVersionService mapVersionService;
 
+    @GetMapping("/map-versions")
+    public ResponseEntity<XflowResponse<Page<MapVersionResponse>>> getAllByTenant(
+            @RequestHeader("X-Tenant-ID") UUID tenantId,
+            Pageable pageable) {
+        Page<MapVersionResponse> response = mapVersionService.getAllByTenant(tenantId, pageable);
+        return ResponseEntity.ok(new XflowResponse<>("map-version-list-retrieved-successfully", response));
+    }
+
     @GetMapping("/plans/{planId}/map-versions")
     public ResponseEntity<XflowResponse<List<MapVersionResponse>>> getAllByPlan(
             @PathVariable UUID planId,
@@ -42,6 +52,14 @@ public class MapVersionController {
             @Valid @RequestBody CreateMapVersionRequest request) {
         MapVersionResponse response = mapVersionService.createDraft(planId, tenantId, request);
         return ResponseEntity.ok(new XflowResponse<>("map-version-draft-created-successfully", response));
+    }
+
+    @GetMapping("/map-version/{mapVersionId}")
+    public ResponseEntity<XflowResponse<MapVersionResponse>> getById(
+            @PathVariable UUID mapVersionId,
+            @RequestHeader("X-Tenant-ID") UUID tenantId) {
+        MapVersionResponse response = mapVersionService.getById(mapVersionId, tenantId);
+        return ResponseEntity.ok(new XflowResponse<>("map-version-retrieved-successfully", response));
     }
 
     @PutMapping("/map-version/{mapVersionId}")
