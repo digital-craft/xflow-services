@@ -1,6 +1,7 @@
 package map.service.xflow_map_service.services;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -135,23 +136,29 @@ public class MapVersionService {
         }
 
         graphConnectivityService.assertGraphConnectedForPublication(mapVersion.getId());
+        Integer nextSequenceNumber = mapVersionRepository.findMaxSequenceNumberByPlanId(plan.getId()) + 1;
 
         mapVersion.setStatus(MapVersionStatus.PUBLISHED);
         mapVersion.setUrgency(request == null || request.urgency() == null ? null : request.urgency());
         mapVersion.setPublishedAt(OffsetDateTime.now());
         mapVersion.setPublishedBy(tenantId);
+        mapVersion.setSequenceNumber(nextSequenceNumber.intValue());
         mapVersion.setCoexistenceUntil(request == null ? null : request.coexistenceUntil());
 
         MapVersion published = mapVersionRepository.save(mapVersion);
         return mapVersionMapper.toResponse(published);
     }
 
-    @Transactional
-    public void markCurrentPublishedUnused(UUID planId, UUID exceptMapVersionId) {
-        var currentVersions = mapVersionRepository.findByPlan_IdAndStatusAndIdNot(
-                planId, MapVersionStatus.PUBLISHED, exceptMapVersionId);
-        currentVersions.forEach(version -> version.setStatus(MapVersionStatus.UNUSED));
-        mapVersionRepository.saveAll(currentVersions);
+    @Transactional(readOnly = true)
+    public MapVersionResponse getCurrentMapVersion(UUID tenantId, UUID planId) {
+        MapVersion currentVersion = mapVersionRepository
+            .findFirstByPlan_IdAndPlan_TenantIdAndStatusOrderBySequenceNumberDesc(
+                    planId, tenantId, MapVersionStatus.PUBLISHED
+            )
+            .orElseThrow(() -> new IllegalArgumentException(
+                    "No published map version found for map " + planId
+            ));
+        return mapVersionMapper.toResponse(currentVersion);
     }
 
     @Transactional
@@ -163,6 +170,14 @@ public class MapVersionService {
             throw new MapConflictException("published-map-versions-cannot-be-deleted: " + id);
         }
         mapVersionRepository.delete(mapVersion);
+    }
+
+    @Transactional
+    public void markCurrentPublishedUnused(UUID planId, UUID exceptMapVersionId) {
+        var currentVersions = mapVersionRepository.findByPlan_IdAndStatusAndIdNot(
+                planId, MapVersionStatus.PUBLISHED, exceptMapVersionId);
+        currentVersions.forEach(version -> version.setStatus(MapVersionStatus.UNUSED));
+        mapVersionRepository.saveAll(currentVersions);
     }
 
     private void copyGeometry(MapVersion source, MapVersion target) {
