@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -52,6 +53,14 @@ public class MapVersionController {
             @Valid @RequestBody CreateMapVersionRequest request) {
         MapVersionResponse response = mapVersionService.createDraft(planId, tenantId, request);
         return ResponseEntity.ok(new XflowResponse<>("map-version-draft-created-successfully", response));
+    }
+    
+    @GetMapping("/plans/{planId}/map-version/current")
+    public ResponseEntity<XflowResponse<MapVersionResponse>> getCurrentVersion(
+            @PathVariable UUID planId,
+            @RequestHeader("X-Tenant-ID") UUID tenantId) {
+        MapVersionResponse response = mapVersionService.getCurrentMapVersion(tenantId, planId);
+        return ResponseEntity.ok(new XflowResponse<>("current-map-version-retrieved-successfully", response));
     }
 
     @GetMapping("/map-version/{mapVersionId}")
