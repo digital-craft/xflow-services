@@ -6,6 +6,6 @@ public class GraphNotConnectedException extends MapDomainException {
     }
 
     public GraphNotConnectedException() {
-        super("Le graphe de circulation n'est pas connexe : certains nœuds ou zones sont isolés.");
+        super("The graph is not connected. Please ensure that all nodes are reachable from the starting node.");
     }
 }

@@ -13,6 +13,7 @@ import map.service.xflow_map_service.models.enums.MapVersionStatus;
 import map.service.xflow_map_service.models.enums.MapVersionUrgency;
 
 import java.util.UUID;
+import java.time.OffsetDateTime;
 
 @Entity
 @Table(name = "map_versions")
@@ -40,7 +41,7 @@ public class MapVersion extends DateBaseModel{
     private Integer sequenceNumber;
 
     @Column(name = "published_at", nullable = false)
-    private java.time.OffsetDateTime publishedAt;
+    private OffsetDateTime publishedAt;
 
     @Column(name = "published_by", nullable = false)
     private UUID publishedBy;
@@ -64,6 +65,6 @@ public class MapVersion extends DateBaseModel{
     private String[] affectedLayers = new String[0];
 
     @Column(name = "coexistence_until")
-    private java.time.OffsetDateTime coexistenceUntil;
+    private OffsetDateTime coexistenceUntil;
 
 }

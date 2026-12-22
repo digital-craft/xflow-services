@@ -16,11 +16,15 @@ import java.util.UUID;
 public interface MapVersionRepository extends JpaRepository<MapVersion, UUID> {
     Optional<MapVersion> findByIdAndTenantId(UUID id, UUID tenantId);
 
+    Optional<MapVersion> findFirstByPlan_IdAndTenantIdOrderBySequenceNumberDesc(UUID planId, UUID tenantId);
+
     boolean existsByPlan_IdAndStatus(UUID planId, MapVersionStatus status);
 
     boolean existsByPlan_IdAndStatusAndIdNot(UUID planId, MapVersionStatus status, UUID id);
 
     List<MapVersion> findByPlan_IdAndStatusAndIdNot(UUID planId, MapVersionStatus status, UUID id);
+
+    List<MapVersion> findAllByPlan_IdAndTenantIdOrderBySequenceNumberDesc(UUID planId, UUID tenantId);
 
     Page<MapVersion> findByTenantId(UUID tenantId, Pageable pageable);
 

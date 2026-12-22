@@ -18,11 +18,9 @@ public class GraphConnectivityService {
 
     private final GraphNodeRepository graphNodeRepository;
     private final GraphEdgeRepository graphEdgeRepository;
-    private final MapVersionService mapversionService;
 
     @Transactional(readOnly = true)
-    public GraphConnectivityReport analyzeConnectivity(UUID tenantId, UUID mapVersionId) {
-        mapversionService.validateMapVersionForTenant(mapVersionId, tenantId);
+    public GraphConnectivityReport analyzeConnectivity(UUID mapVersionId) {
 
         List<GraphNode> activeNodes = graphNodeRepository
                 .findAllByMapVersion_IdAndActiveTrueOrderByNodeIdAsc(mapVersionId);
@@ -115,13 +113,13 @@ public class GraphConnectivityService {
     }
 
     @Transactional(readOnly = true)
-    public void assertGraphConnectedForPublication(UUID tenantId, UUID mapVersionId) {
-        GraphConnectivityReport report = analyzeConnectivity(tenantId, mapVersionId);
+    public void assertGraphConnectedForPublication(UUID mapVersionId) {
+        GraphConnectivityReport report = analyzeConnectivity(mapVersionId);
         if (!report.connected()) {
             throw new IllegalStateException(
-                    "Publication bloquée : la version " + mapVersionId + " contient "
-                            + report.isolatedSubgraphs().size() + " sous-graphe(s) isolé(s) sur "
-                            + report.totalActiveNodes() + " nœud(s) actif(s)."
+                    "Publication failed : version " + mapVersionId + " contains "
+                            + report.isolatedSubgraphs().size() + " isolated subgraph(s) out of "
+                            + report.totalActiveNodes() + " active node(s)."
             );
         }
     }
