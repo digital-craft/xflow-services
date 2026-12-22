@@ -30,4 +30,6 @@ public interface MapVersionRepository extends JpaRepository<MapVersion, UUID> {
 
     @Query("SELECT COALESCE(MAX(m.sequenceNumber), 0) FROM MapVersion m WHERE m.tenantId = :tenantId")
     Integer findMaxSequenceNumberByTenantId(@Param("tenantId") UUID tenantId);
+
+    Long findMaxSequenceNumberByMapId(@Param("mapId") UUID mapId);
 }

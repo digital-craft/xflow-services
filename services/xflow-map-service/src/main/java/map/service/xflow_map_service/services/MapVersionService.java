@@ -135,11 +135,13 @@ public class MapVersionService {
         }
 
         graphConnectivityService.assertGraphConnectedForPublication(mapVersion.getId());
+        Long nextSequenceNumber = mapVersionRepository.findMaxSequenceNumberByMapId(plan.getId()) + 1;
 
         mapVersion.setStatus(MapVersionStatus.PUBLISHED);
         mapVersion.setUrgency(request == null || request.urgency() == null ? null : request.urgency());
         mapVersion.setPublishedAt(OffsetDateTime.now());
         mapVersion.setPublishedBy(tenantId);
+        mapVersion.setSequenceNumber(nextSequenceNumber.intValue());
         mapVersion.setCoexistenceUntil(request == null ? null : request.coexistenceUntil());
 
         MapVersion published = mapVersionRepository.save(mapVersion);
