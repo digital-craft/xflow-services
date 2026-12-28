@@ -26,6 +26,7 @@ import map.service.xflow_map_service.models.Obstacle;
 import map.service.xflow_map_service.models.Plan;
 import map.service.xflow_map_service.models.Zone;
 import map.service.xflow_map_service.models.enums.MapVersionStatus;
+import map.service.xflow_map_service.models.enums.MapVersionUrgency;
 import map.service.xflow_map_service.repositories.GraphEdgeRepository;
 import map.service.xflow_map_service.repositories.GraphNodeRepository;
 import map.service.xflow_map_service.repositories.MapVersionRepository;
@@ -131,21 +132,27 @@ public class MapVersionService {
         }
 
         Plan plan = mapVersion.getPlan();
+        OffsetDateTime coexistance = OffsetDateTime.now().plusSeconds(60);
+        MapVersionUrgency urgency = MapVersionUrgency.NORMAL;
         if (plan != null) {
             planRepository.findByIdAndTenantIdForUpdate(plan.getId(), tenantId)
                     .orElseThrow(() -> new ResourceNotFoundException("plan-not-found: " + plan.getId()));
             markCurrentPublishedUnused(plan.getId(), id);
+        }
+        if (request != null) {
+            coexistance = request.coexistenceUntil() == null ? OffsetDateTime.now().plusSeconds(60) : request.coexistenceUntil();
+            urgency = request.urgency() == null ? MapVersionUrgency.NORMAL : request.urgency();
         }
 
         graphConnectivityService.assertGraphConnectedForPublication(mapVersion.getId());
         Integer nextSequenceNumber = mapVersionRepository.findMaxSequenceNumberByPlanId(plan.getId()) + 1;
 
         mapVersion.setStatus(MapVersionStatus.PUBLISHED);
-        mapVersion.setUrgency(request == null || request.urgency() == null ? null : request.urgency());
+        mapVersion.setUrgency(urgency);
         mapVersion.setPublishedAt(OffsetDateTime.now());
         mapVersion.setPublishedBy(tenantId);
         mapVersion.setSequenceNumber(nextSequenceNumber.intValue());
-        mapVersion.setCoexistenceUntil(request == null ? null : request.coexistenceUntil());
+        mapVersion.setCoexistenceUntil(coexistance);
 
         MapVersion published = mapVersionRepository.save(mapVersion);
         MapVersionResponse response = mapVersionMapper.toResponse(published);
