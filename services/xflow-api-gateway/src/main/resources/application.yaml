@@ -1,6 +1,20 @@
 spring:
   application:
     name: xflow-api-gateway
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
+    consumer:
+      group-id: ${KAFKA_WS_GROUP_ID:gateway-ws-broadcaster-${random.uuid}}
+      enable-auto-commit: false
+      auto-offset-reset: latest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: api.gateway.xflow_api_gateway.dto.MapVersionResponse
+    listener:
+      ack-mode: manual_immediate
   cloud:
     gateway:
       globalcors:
