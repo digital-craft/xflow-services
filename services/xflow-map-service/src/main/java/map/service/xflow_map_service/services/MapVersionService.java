@@ -35,6 +35,7 @@ import map.service.xflow_map_service.repositories.ZoneRepository;
 import map.service.xflow_map_service.utils.exceptions.MapConflictException;
 import map.service.xflow_map_service.utils.exceptions.ResourceNotFoundException;
 import map.service.xflow_map_service.utils.mappers.MapVersionMapper;
+import map.service.xflow_map_service.utils.publishers.MapPublicationEventPublisher;
 
 @Service
 @RequiredArgsConstructor
@@ -48,6 +49,7 @@ public class MapVersionService {
     private final GraphEdgeRepository graphEdgeRepository;
     private final ObstacleRepository obstacleRepository;
     private final GraphConnectivityService graphConnectivityService;
+    private final MapPublicationEventPublisher mapPublicationEventPublisher;
 
     @Transactional
     public MapVersionResponse createDraft(UUID planId, UUID tenantId, CreateMapVersionRequest request) {
@@ -146,7 +148,9 @@ public class MapVersionService {
         mapVersion.setCoexistenceUntil(request == null ? null : request.coexistenceUntil());
 
         MapVersion published = mapVersionRepository.save(mapVersion);
-        return mapVersionMapper.toResponse(published);
+        MapVersionResponse response = mapVersionMapper.toResponse(published);
+        mapPublicationEventPublisher.publish(response);
+        return response;
     }
 
     @Transactional(readOnly = true)

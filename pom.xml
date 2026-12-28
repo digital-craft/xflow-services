@@ -42,6 +42,7 @@
     <datafaker.version>2.2.2</datafaker.version>
     <geojson.version>1.14</geojson.version>
     <locationtech.version>1.19.0</locationtech.version>
+    <spring-kafka.version>3.3.1</spring-kafka.version>
   </properties>
 
   <!-- ── BOM: centralized version management ───────────────────── -->
@@ -55,6 +56,13 @@
         <version>${spring-cloud.version}</version>
         <type>pom</type>
         <scope>import</scope>
+      </dependency>
+
+      <!-- Spring Kafka -->
+      <dependency>
+        <groupId>org.springframework.kafka</groupId>
+        <artifactId>spring-kafka</artifactId>
+        <version>${spring-kafka.version}</version>
       </dependency>
 
       <!-- JWT: generation and validation of RS256 tokens -->
@@ -137,7 +145,7 @@
       <dependency>
         <groupId>org.locationtech.jts.io</groupId>
         <artifactId>jts-io-common</artifactId>
-      <version>${locationtech.version}</version>
+        <version>${locationtech.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
