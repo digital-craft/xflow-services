@@ -132,7 +132,8 @@ public class MapVersionService {
         }
 
         Plan plan = mapVersion.getPlan();
-        OffsetDateTime coexistance = OffsetDateTime.now().plusSeconds(60);
+        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime coexistance = now;
         MapVersionUrgency urgency = MapVersionUrgency.NORMAL;
         if (plan != null) {
             planRepository.findByIdAndTenantIdForUpdate(plan.getId(), tenantId)
@@ -140,8 +141,12 @@ public class MapVersionService {
             markCurrentPublishedUnused(plan.getId(), id);
         }
         if (request != null) {
-            coexistance = request.coexistenceUntil() == null ? OffsetDateTime.now().plusSeconds(60) : request.coexistenceUntil();
+            coexistance = request.coexistenceUntil() == null ? now.plusSeconds(60) : request.coexistenceUntil();
             urgency = request.urgency() == null ? MapVersionUrgency.NORMAL : request.urgency();
+        }
+
+        if (urgency == MapVersionUrgency.IMMEDIATE) {
+            coexistance = now;
         }
 
         graphConnectivityService.assertGraphConnectedForPublication(mapVersion.getId());
@@ -149,7 +154,7 @@ public class MapVersionService {
 
         mapVersion.setStatus(MapVersionStatus.PUBLISHED);
         mapVersion.setUrgency(urgency);
-        mapVersion.setPublishedAt(OffsetDateTime.now());
+        mapVersion.setPublishedAt(now);
         mapVersion.setPublishedBy(tenantId);
         mapVersion.setSequenceNumber(nextSequenceNumber.intValue());
         mapVersion.setCoexistenceUntil(coexistance);
